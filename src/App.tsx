@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { redo, undo, useSetting } from './store'
 import { studio, useStudio } from './studio'
+import { DoodlePad } from './ui/DoodlePad'
 import { FormatBar, ShotOverlay } from './ui/FormatBar'
 import { Panel } from './ui/Panel'
 import { Stage } from './ui/Stage'
@@ -13,9 +14,15 @@ const typing = (t: EventTarget | null) =>
 export default function App() {
   const ink = useSetting('ink')
   const paper = useSetting('paper')
+  const background = useSetting('exportBackground')
   const error = useStudio('error')
   const busy = useStudio('busy')
   const notice = useStudio('notice')
+  const drawing = useStudio('drawing')
+  const source = useSetting('source')
+  const doodle = useSetting('doodle')
+  /** With nothing drawn yet there's nothing else to show. */
+  const padOpen = source === 'doodle' && (drawing || !doodle)
   const [panelOpen, setPanelOpen] = useState(true)
   const [dropping, setDropping] = useState(false)
 
@@ -87,22 +94,23 @@ export default function App() {
   return (
     <div className={panelOpen ? 'app' : 'app bare'}>
       <main>
-        <FormatBar />
-        <div className="view">
+        {!padOpen && <FormatBar />}
+        <div className={background ? 'view' : 'view clear'}>
           <Stage />
           <ShotOverlay />
-        </div>
-        <div className="messages" aria-live="polite">
-          {busy && <p className="message">{busy}</p>}
-          {notice && <p className="message">{notice}</p>}
-          {error && (
-            <p className="message error" role="alert">
-              {error}
-              <button type="button" className="chip" onClick={studio.dismissError}>
-                Dismiss
-              </button>
-            </p>
-          )}
+          {padOpen && <DoodlePad />}
+          <div className="messages" aria-live="polite">
+            {busy && <p className="message">{busy}</p>}
+            {notice && <p className="message">{notice}</p>}
+            {error && (
+              <p className="message error" role="alert">
+                {error}
+                <button type="button" className="chip" onClick={studio.dismissError}>
+                  Dismiss
+                </button>
+              </p>
+            )}
+          </div>
         </div>
         {dropping && <div className="dropzone">Drop a model, SVG, image or font</div>}
         <Transport panelOpen={panelOpen} onTogglePanel={() => setPanelOpen(!panelOpen)} />

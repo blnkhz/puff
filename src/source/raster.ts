@@ -1,3 +1,4 @@
+import { boundsOf, paintDoodle, paintLines, type Line, type PaintOptions } from '../doodle'
 import type { Letter, Raster } from './inflate'
 
 /** Empty pixels kept around the artwork: the solver needs a border, and "grow" needs room. */
@@ -53,7 +54,7 @@ export async function rasterizeText(o: TextOptions, target: number): Promise<Ras
 
   const placed = lines.map((line, i) => {
     const m = probe.measureText(line)
-    // Trailing letter-spacing would push centred text off centre.
+    // Trailing letter-spacing would push centered text off center.
     const advance = m.width - (line ? o.spacing * EM : 0)
     const x = o.align === 'left' ? 0 : o.align === 'right' ? -advance : -advance / 2
     const y = i * EM * o.leading
@@ -149,7 +150,7 @@ function cutLetter(text: string, x: number, y: number, setup: (ctx: CanvasRender
   ctx.fillStyle = '#fff'
   ctx.fillText(text, x - x0, y - y0)
   const { data } = ctx.getImageData(0, 0, width, height)
-  // Emoji and colour fonts ignore the white they're asked for.
+  // Emoji and color fonts ignore the white they're asked for.
   let own = false
   for (let i = 0; i < data.length && !own; i += 4) {
     own = data[i + 3] > 250 && Math.min(data[i], data[i + 1], data[i + 2]) < 200
@@ -225,7 +226,7 @@ export function parseSvg(markup: string) {
 
 /** SVGs are drawn through <img>, so scripts inside them never run. */
 export async function rasterizeSvg(markup: string, target: number): Promise<Raster | null> {
-  // The markup may lack the xmlns that XML parsing needs to recognise the root as SVG.
+  // The markup may lack the xmlns that XML parsing needs to recognize the root as SVG.
   const source = /<svg[^>]*xmlns=/.test(markup)
     ? markup
     : markup.replace(/<svg\b/, '<svg xmlns="http://www.w3.org/2000/svg"')
@@ -251,6 +252,27 @@ export async function rasterizeSvg(markup: string, target: number): Promise<Rast
   const W = width * scale
   const H = height * scale
   return drawCropped(await draw(W, H), W, H, box, target)
+}
+
+export function rasterizeDoodle(lines: Line[], paint: PaintOptions, target: number): Raster | null {
+  if (!lines.length) return null
+  const { x0, y0, x1, y1 } = boundsOf(lines.map((l) => l.points))
+  const edge = (lines.reduce((most, l) => l.points.reduce((m, p) => Math.max(m, p.w), most), 0) * paint.scale) / 2
+  const w = x1 - x0 + 2 * edge
+  const h = y1 - y0 + 2 * edge
+  const { scale, pad } = fit(w, h, target)
+  const draw = (what: (ctx: CanvasRenderingContext2D, lines: Line[], paint: PaintOptions) => void) => {
+    const { canvas, ctx } = canvas2d(w * scale + 2 * pad, h * scale + 2 * pad)
+    ctx.translate(pad, pad)
+    ctx.scale(scale, scale)
+    ctx.translate(edge - x0, edge - y0)
+    what(ctx, lines, paint)
+    return ctx.getImageData(0, 0, canvas.width, canvas.height)
+  }
+  const { width, height, data } = draw(paintDoodle)
+  if (!paint.fill || !lines.some((l) => l.closed)) return { width, height, data }
+  const over = draw(paintLines).data
+  return { width, height, data, lines: Uint8ClampedArray.from({ length: width * height }, (_, i) => over[i * 4 + 3]) }
 }
 
 export async function rasterizeBitmap(blob: Blob, target: number): Promise<Raster | null> {

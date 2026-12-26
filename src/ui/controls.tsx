@@ -140,6 +140,16 @@ export function Toggle({
   )
 }
 
+export function Check({ k, label, hint }: { k: BooleanKey; label: string; hint?: string }) {
+  const on = useSetting(k)
+  return (
+    <label className="check" title={hint}>
+      <input type="checkbox" checked={on} onChange={(e) => patch({ [k]: e.target.checked })} />
+      {label}
+    </label>
+  )
+}
+
 export function Segmented<K extends StringKey>({
   k,
   label,
@@ -225,14 +235,29 @@ export function TextField({
   )
 }
 
-export function ColorField({ k, label }: { k: 'ink' | 'paper' | 'ink2'; label: string }) {
+/** `children` go at the end of the row. */
+export function ColorField({
+  k,
+  label,
+  also,
+  off,
+  children,
+}: {
+  k: 'ink' | 'paper' | 'ink2'
+  label: string
+  /** Changes that come with picking a color */
+  also?: Partial<Settings>
+  /** Shows that the color isn't in use */
+  off?: boolean
+  children?: ReactNode
+}) {
   const id = useId()
   const value = useSetting(k)
   const [draft, setDraft] = useState<string | null>(null)
   return (
-    <div className="row color">
+    <div className={off ? 'row color off' : 'row color'}>
       <label htmlFor={id}>{label}</label>
-      <input id={id} type="color" value={value} onChange={(e) => patch({ [k]: e.target.value })} />
+      <input id={id} type="color" value={value} onChange={(e) => patch({ ...also, [k]: e.target.value })} />
       <input
         type="text"
         aria-label={`${label} hex`}
@@ -246,14 +271,15 @@ export function ColorField({ k, label }: { k: 'ink' | 'paper' | 'ink2'; label: s
           const m = /^#?([0-9a-f]{6}|[0-9a-f]{3})$/i.exec(e.target.value.trim())
           if (!m) return
           const hex = m[1].length === 3 ? [...m[1]].map((c) => c + c).join('') : m[1]
-          patch({ [k]: `#${hex.toLowerCase()}` })
+          patch({ ...also, [k]: `#${hex.toLowerCase()}` })
         }}
       />
+      {children}
     </div>
   )
 }
 
-/** The colours that take turns in Full colour. */
+/** The colors that take turns in Full color. */
 export function PaletteField() {
   const id = useId()
   const paints = useSetting('paints')
@@ -270,7 +296,7 @@ export function PaletteField() {
             <input
               key={i}
               type="color"
-              aria-label={`Palette colour ${i + 1}`}
+              aria-label={`Palette color ${i + 1}`}
               value={hex}
               onChange={(e) => set(list.with(i, e.target.value))}
             />
@@ -278,7 +304,7 @@ export function PaletteField() {
           <button
             type="button"
             className="chip"
-            aria-label="Remove the last colour"
+            aria-label="Remove the last color"
             disabled={list.length < 2}
             onClick={() => set(list.slice(0, -1))}
           >
@@ -287,7 +313,7 @@ export function PaletteField() {
           <button
             type="button"
             className="chip"
-            aria-label="Add a colour"
+            aria-label="Add a color"
             disabled={list.length >= MAX_PAINTS}
             onClick={() => set([...list, spare])}
           >

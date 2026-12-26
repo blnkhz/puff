@@ -137,6 +137,11 @@ input[type='range']:focus-visible { outline-offset: 0; border-radius: 6px; }
 }
 .toggle input:checked { background: radial-gradient(circle at 22px 50%, var(--paper) 5.5px, transparent 6px) var(--ink); }
 
+.checks { display: flex; gap: 16px; margin-left: 10px; }
+.check { display: flex; align-items: center; gap: 7px; min-height: 28px; cursor: pointer; }
+.check input { width: 17px; height: 17px; margin: 0; accent-color: var(--ink); cursor: pointer; }
+.note.paused .reset { margin: 0 0.35em; color: var(--ink); }
+
 /* A fieldset can't be a grid with its legend in flow, so the legend floats. */
 .segmented { display: flex; align-items: center; min-width: 0; }
 .segmented > legend { float: left; width: 104px; flex: none; padding: 0; }
@@ -178,6 +183,13 @@ textarea::placeholder { color: var(--muted); opacity: 1; }
 .charset { overflow-wrap: anywhere; word-break: break-all; }
 
 .color { grid-template-columns: 104px 44px minmax(0, 1fr); }
+.color:has(.chip) { grid-template-columns: 104px 44px minmax(0, 1fr) auto; gap: 8px; }
+.color:has(.chip) > input[type='text'] { padding-inline: 6px; }
+.color .chip { padding-inline: 10px; }
+.color.off input[type='text'] { color: var(--muted); }
+/* The usual checkerboard, for "nothing here" */
+.color.off input::-webkit-color-swatch { background-image: repeating-conic-gradient(var(--track) 0 25%, var(--paper) 0 50%); background-size: 14px 14px; }
+.color.off input::-moz-color-swatch { background-image: repeating-conic-gradient(var(--track) 0 25%, var(--paper) 0 50%); background-size: 14px 14px; }
 input[type='color'] { width: 44px; height: 30px; padding: 0; border: 1.5px solid var(--track); border-radius: 9px; background: none; cursor: pointer; overflow: hidden; }
 input[type='color']::-webkit-color-swatch-wrapper { padding: 0; }
 input[type='color']::-webkit-color-swatch { border: 0; }
@@ -253,6 +265,25 @@ input[type='color']::-webkit-color-swatch { border: 0; }
 .guide { position: absolute; border: 1.5px dashed var(--ink); box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--ink) 22%, transparent); }
 .shot:has(.guide) { overflow: hidden; }
 
+/* Doodle pad --------------------------------------------------------------- */
+
+.doodle { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--paper); }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; padding: 8px 20px; border-bottom: 1px solid var(--line); }
+.toolbar .toggle { grid-template-columns: auto auto; }
+.toolbar .slider { flex: 1; grid-template-columns: auto minmax(70px, 1fr) 40px; max-width: 220px; }
+.toolbar > .chips:last-child { margin-left: auto; }
+.pad { position: relative; flex: 1; min-height: 0; overflow: hidden; cursor: crosshair; touch-action: none; user-select: none; -webkit-user-select: none; }
+.pad.erase { cursor: cell; }
+.pad.grab { cursor: grab; }
+.pad canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.pad.busy p { visibility: hidden; }
+.pad p { position: absolute; top: 50%; left: 50%; width: max-content; max-width: calc(100% - 28px); padding: 10px; transform: translate(-50%, -50%); background: var(--paper); text-align: center; font-size: 18px; font-weight: 700; pointer-events: none; }
+.pad small { display: block; margin-top: 4px; color: var(--muted); font-size: 14px; font-weight: 500; }
+
+@media (hover: none) {
+  .pad small span { display: none; }
+}
+
 /* Transport ---------------------------------------------------------------- */
 
 .transport { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 8px 20px; border-top: 1px solid var(--line); }
@@ -311,7 +342,7 @@ input[type='color']::-webkit-color-swatch { border: 0; }
 /* Keeps to its aspect ratio whatever is inside */
 .preview > div { overflow: hidden; }
 /* The usual checkerboard, for "nothing here" */
-.preview.clear { background: repeating-conic-gradient(var(--wash) 0 25%, var(--paper) 0 50%) 0 0 / 20px 20px; }
+.preview.clear, .view.clear { background: repeating-conic-gradient(var(--wash) 0 25%, var(--paper) 0 50%) 0 0 / 20px 20px; }
 .preview.terminal { container-type: inline-size; background: #111; color: #ddd; }
 .preview pre { margin: 0; line-height: 1.2; }
 .code { position: relative; }
@@ -358,11 +389,17 @@ input[type='color']::-webkit-color-swatch { border: 0; }
 }
 @media (max-width: 820px) {
   .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: 52dvh minmax(0, 1fr); }
-  .app:has(.formatbar) { grid-template-rows: 70dvh minmax(0, 1fr); }
+  .app:has(.formatbar, .doodle) { grid-template-rows: 70dvh minmax(0, 1fr); }
   .app.bare { grid-template-rows: minmax(0, 1fr); }
   .formatbar { padding: 6px 14px; gap: 2px 10px; }
   /* Pinching does this, and the picture needs the room. */
   .formatbar .slider, .formatbar .note { display: none; }
+  .toolbar { padding: 6px 14px; gap: 2px 12px; }
+  .toolbar > .chips { order: -1; }
+  .toolbar .slider { max-width: none; grid-template-columns: auto minmax(60px, 1fr); }
+  .toolbar .value { display: none; }
+  /* The ends of the mirror line can be dragged instead. */
+  .toolbar .toggle + .slider:not(:nth-last-child(2)) { display: none; }
   .panel { border-left: 0; border-top: 1px solid var(--line); }
   .menu { margin-left: auto; }
   .menu > div { position: fixed; inset: auto 14px 14px; width: auto; max-height: calc(100dvh - 28px); }

@@ -15,7 +15,7 @@ export type Rgb = number
 export interface Frame {
   /** One character per cell, row by row */
   chars: string[]
-  /** 0xRRGGBB per cell, or null when everything is in one colour */
+  /** 0xRRGGBB per cell, or null when everything is in one color */
   colors: Rgb[] | null
 }
 
@@ -129,15 +129,15 @@ function blend(rgba: Uint8Array, cols: number, rows: number, paper: Rgb): Rgb[] 
   return out
 }
 
-/** Nearest of the 256 colours older terminals have. Also copied as is into Node files. */
+/** Nearest of the 256 colors older terminals have. Also copied as is into Node files. */
 export function to256(r: number, g: number, b: number): number {
   const steps = [0, 95, 135, 175, 215, 255]
   const near = (v: number) => steps.reduce((best, s, i) => (Math.abs(s - v) < Math.abs(steps[best] - v) ? i : best), 0)
   const [x, y, z] = [near(r), near(g), near(b)]
-  const grey = Math.max(0, Math.min(23, Math.round(((r + g + b) / 3 - 8) / 10)))
+  const gray = Math.max(0, Math.min(23, Math.round(((r + g + b) / 3 - 8) / 10)))
   const off = (p: number, q: number, s: number) => (p - r) ** 2 + (q - g) ** 2 + (s - b) ** 2
-  const level = 8 + grey * 10
-  return off(level, level, level) < off(steps[x], steps[y], steps[z]) ? 232 + grey : 16 + 36 * x + 6 * y + z
+  const level = 8 + gray * 10
+  return off(level, level, level) < off(steps[x], steps[y], steps[z]) ? 232 + gray : 16 + 36 * x + 6 * y + z
 }
 
 /** What a terminal shows for one of those numbers. */
@@ -357,10 +357,10 @@ let data
 
 const to256 = ${to256.toString()}
 
-/** Keeps to the colours the terminal has. NO_COLOR and FORCE_COLOR work too. */
+/** Keeps to the colors the terminal has. NO_COLOR and FORCE_COLOR work too. */
 function tint(text, out) {
   const { COLORTERM = '', NO_COLOR, FORCE_COLOR } = process.env
-  // Node takes some terminals for 256 colours even when they say they have them all.
+  // Node takes some terminals for 256 colors even when they say they have them all.
   const all = /truecolor|24bit/i.test(COLORTERM) && !NO_COLOR && !FORCE_COLOR
   const depth = !out.isTTY ? 1 : all ? 24 : out.getColorDepth()
   if (depth >= 24) return text

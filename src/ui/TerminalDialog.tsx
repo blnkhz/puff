@@ -9,9 +9,9 @@ import { Code, Dialog, NameField } from './Dialog'
 
 const ABOUT = {
   shell: 'A script for macOS and Linux. Nothing to install.',
-  node: 'Run it, or import play() into your own command-line tool. Picks colours the terminal can show.',
+  node: 'Run it, or import play() into your own command-line tool. Picks colors the terminal can show.',
   cast: 'An asciinema recording, for its web player or for turning into a GIF.',
-  frame: 'One picture with colours, for a login message or the top of a script.',
+  frame: 'One picture with colors, for a login message or the top of a script.',
 }
 
 /** Recordings share the one engine, so each waits for the last to let go of it. */
@@ -79,7 +79,7 @@ export default function TerminalDialog({ onClose }: { onClose: () => void }) {
         <Slider k="terminalCols" label="Width" hint="In characters. Most windows start at 80." />
         <Segmented
           k="terminalColors"
-          label="Colours"
+          label="Colors"
           options={[
             { value: 'full', label: 'All' },
             { value: '256', label: '256' },

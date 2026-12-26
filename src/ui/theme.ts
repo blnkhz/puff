@@ -18,7 +18,7 @@ const contrast = (a: RGB, b: RGB) => {
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)
 }
 
-/** Pushes a colour towards black or white until it can be read on the paper. */
+/** Pushes a color toward black or white until it can be read on the paper. */
 function readable(c: RGB, paper: RGB, target: number): RGB {
   const black: RGB = [0, 0, 0]
   const white: RGB = [255, 255, 255]

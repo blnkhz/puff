@@ -129,14 +129,14 @@ function hasNormals(geometry: BufferGeometry) {
   return false
 }
 
-/** True for models without textures or vertex colours whose parts are all the same grey. */
+/** True for models without textures or vertex colors whose parts are all the same gray. */
 function isPlain(materials: MeshLambertMaterial[]) {
   if (materials.some((m) => m.map || m.emissiveMap || m.vertexColors)) return false
   const levels = materials.flatMap((m) => m.color.toArray())
   return Math.max(...levels) - Math.min(...levels) < 0.08
 }
 
-/** Swaps in our shading material, then centres the model and scales it to ±1. */
+/** Swaps in our shading material, then centers the model and scales it to ±1. */
 export function toSubject(
   source: Object3D,
   clips: AnimationClip[],

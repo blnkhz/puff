@@ -1,6 +1,7 @@
 import baseline from './baseline.v1.json'
 import { CHARSETS } from './looks'
-import { DEFAULTS, EXPORT_KEYS, sanitize, type Settings } from './settings'
+import { shorten } from './doodle'
+import { DEFAULTS, TOOL_KEYS, sanitize, type Settings } from './settings'
 import { MODEL_SAMPLES, SVG_SAMPLES } from './source/samples'
 import { uploadedFonts } from './fonts'
 
@@ -11,7 +12,7 @@ import { uploadedFonts } from './fonts'
  */
 export const BASELINE = sanitize(baseline)
 
-/** Compressed SVG longer than this makes links that chat apps cut off. */
+/** A compressed SVG or a doodle longer than this makes links that chat apps cut off. */
 const MAX_SVG = 6000
 /** Unpacked size limit, so a tiny link can't expand into something enormous. */
 const MAX_MARKUP = 400_000
@@ -31,7 +32,7 @@ export function readLink(hash: string): Link {
   const params = new URLSearchParams(hash.slice(1))
   const raw: Record<string, unknown> = {}
   for (const [k, v] of params) {
-    if (!Object.hasOwn(DEFAULTS, k) || (EXPORT_KEYS as readonly string[]).includes(k)) continue
+    if (!Object.hasOwn(DEFAULTS, k) || (TOOL_KEYS as readonly string[]).includes(k)) continue
     const type = typeof DEFAULTS[k as keyof Settings]
     if (type === 'number') raw[k] = v.trim() ? Number(v) : NaN
     else if (type === 'boolean') raw[k] = v === '1'
@@ -45,7 +46,7 @@ export function readLink(hash: string): Link {
 }
 
 /** Everything that differs from the baseline, as link parameters. */
-export function encodeSettings(s: Settings, skip: ReadonlySet<string> = new Set(EXPORT_KEYS)) {
+export function encodeSettings(s: Settings, skip: ReadonlySet<string> = new Set(TOOL_KEYS)) {
   const from: Settings = { ...DEFAULTS, ...BASELINE }
   const params = new URLSearchParams({ v: '1' })
   for (const [k, v] of Object.entries(s)) {
@@ -67,7 +68,7 @@ export const settingsFrom = (link: Link): Settings => ({ ...DEFAULTS, ...BASELIN
 /** `missing` names the parts that are files and couldn't come along. */
 export function makeLink(s: Settings, markup: string | Promise<string> | null, page = '') {
   const missing: string[] = []
-  const skip = new Set<string>(EXPORT_KEYS)
+  const skip = new Set<string>(TOOL_KEYS)
 
   if (uploadedFonts.some((f) => f.label === s.font)) skip.add('font')
   if (uploadedFonts.some((f) => f.label === s.textFont)) skip.add('textFont')
@@ -78,6 +79,12 @@ export function makeLink(s: Settings, markup: string | Promise<string> | null, p
   }
   const ownSvg = !isSample(SVG_SAMPLES, s.svgSample)
   if (ownSvg) skip.add('svgSample')
+
+  if (s.source === 'doodle') {
+    const doodle = shorten(s.doodle, MAX_SVG)
+    if (doodle === null) missing.push('doodle, which is too big')
+    s = { ...s, doodle: doodle ?? '' }
+  } else skip.add('doodle')
 
   const params = encodeSettings(s, skip)
   const finish = async () => {

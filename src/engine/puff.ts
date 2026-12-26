@@ -88,6 +88,9 @@ export function letterPuffAt(s: PuffSettings, time: number, intro: number | null
 export const overshoot = ({ puff, puffBounce, puffBreaths }: PuffSettings) =>
   Math.max((0.34 * puffBounce ** 1.5) / puffBreaths, puff === 'pop' ? 0.12 : 0)
 
+/** Where to stand still: facing you, unless it's flat at that point. */
+export const restPhase = (s: PuffSettings) => (s.puff === 'off' ? 0 : stillPhase(s))
+
 /** A good moment for a single picture, as a share of the loop. */
 export function stillPhase(s: PuffSettings) {
   if (s.puff === 'off') return 0.1

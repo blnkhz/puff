@@ -21,7 +21,7 @@ export async function makeGif(
   try {
     engine.exportRatio = Number(s.gifScale)
 
-    // First time round: find the space the artwork needs and the colours it uses.
+    // First time round: find the space the artwork needs and the colors it uses.
     const paper = [1, 3, 5].map((i) => parseInt(s.paper.slice(i, i + 2), 16)) as Rgb
     const colors = new Map<number, number>()
     let crop: Crop | null = null
@@ -87,7 +87,7 @@ const MAX_INKS = 64
 
 /**
  * One palette for the whole file: a slot for "nothing", the paper, then each ink. Keeping
- * the inks few makes neighbouring characters identical, which is what GIF compresses well.
+ * the inks few makes neighboring characters identical, which is what GIF compresses well.
  */
 function makePalette(colors: Map<number, number>, paper: Rgb, background: boolean): Rgb[] {
   const room = 254
@@ -99,7 +99,7 @@ function makePalette(colors: Map<number, number>, paper: Rgb, background: boolea
   if (inks.length > limit) {
     const samples: number[] = []
     for (const [key, count] of colors) {
-      // Common colours count for more, without drowning out the rare ones.
+      // Common colors count for more, without drowning out the rare ones.
       for (let n = Math.ceil(Math.log2(count + 1)); n > 0; n--) samples.push(...unpack(key), 255)
     }
     inks = quantize(Uint8Array.from(samples), limit)

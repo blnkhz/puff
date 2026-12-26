@@ -21,9 +21,11 @@ export function pieceName() {
   const from =
     s.source === 'text'
       ? s.text
-      : s.source === 'svg'
-        ? nameOf(studio.state.svgs, s.svgSample)
-        : nameOf(studio.state.models, s.modelSample)
+      : s.source === 'doodle'
+        ? 'doodle'
+        : s.source === 'svg'
+          ? nameOf(studio.state.svgs, s.svgSample)
+          : nameOf(studio.state.models, s.modelSample)
   return from.replace(/\.[a-z0-9]+$/i, '').replace(/\s+/g, ' ').trim().slice(0, 40)
 }
 
@@ -59,9 +61,10 @@ export async function copyLink() {
     const text = url.then((u) => new Blob([u], { type: 'text/plain' }))
     await navigator.clipboard.write([new ClipboardItem({ 'text/plain': text })])
     const left = await missing
+    const instead = left.some((x) => x.startsWith('doodle')) ? 'It opens an empty pad' : 'A built-in one is used'
     studio.notify(
       left.length
-        ? `Link copied, but it can't carry your ${left.join(' or ')}. A built-in one is used instead.`
+        ? `Link copied, but it can't carry your ${left.join(' or ')}. ${instead} instead.`
         : 'Link copied. It opens exactly this piece.',
     )
   } catch (err) {
@@ -75,11 +78,18 @@ export function saveText() {
   save(new Blob([text], { type: 'text/plain' }), `${baseName()}.txt`)
 }
 
+/** Browsers put a gray box behind a see-through picture that's opened by itself, which looks like a mistake here. */
+const SEE_THROUGH = "If you open it by itself, the browser puts a gray box behind it. On a page it's see-through."
+
 export function savePng() {
   const engine = studio.engine
   if (!engine) return
-  const done = (blob: Blob | null) => (blob ? save(blob, `${baseName()}.png`) : studio.fail("Couldn't make the PNG"))
   const { exportBackground } = getSettings()
+  const done = (blob: Blob | null) => {
+    if (!blob) return studio.fail("Couldn't make the PNG")
+    save(blob, `${baseName()}.png`)
+    if (!exportBackground) studio.notify(`Saved transparent PNG. ${SEE_THROUGH}`)
+  }
   engine.snapshot((canvas) => {
     // Without a background or a format there is no frame to respect, so trim to the artwork.
     const trim = !exportBackground && !engine.shot
@@ -97,10 +107,12 @@ export function savePng() {
 export const saveGif = () =>
   studio.export('Making GIF', async (engine, control) => {
     const { makeGif } = await import('./gif')
-    const { blob, width, height } = await makeGif(engine, getSettings(), control)
+    const s = getSettings()
+    const { blob, width, height } = await makeGif(engine, s, control)
     save(blob, `${baseName()}.gif`)
-    const tip = blob.size > 8e6 ? '. For a smaller file, lower the frame rate or shorten the loop.' : ''
-    return `Saved GIF, ${width} × ${height}, ${size(blob.size)}${tip}`
+    const tip = blob.size > 8e6 ? ' For a smaller file, lower the frame rate or shorten the loop.' : ''
+    const kind = s.exportBackground ? 'GIF' : 'transparent GIF'
+    return `Saved ${kind}, ${width} × ${height}, ${size(blob.size)}.${s.exportBackground ? '' : ` ${SEE_THROUGH}`}${tip}`
   })
 
 export const saveHtml = () =>

@@ -1,5 +1,5 @@
 /**
- * Turns a flat picture (text or SVG, already rasterised) into a balloon.
+ * Turns a flat picture (text, a doodle or SVG, already rasterized) into a balloon.
  *
  * The height field comes from solving a Poisson equation over the shape with the
  * outline pinned to zero: ∇²p = -4. For a disc that gives p = R² - r², so √p is an
@@ -15,6 +15,8 @@ export interface Raster {
   data: Uint8ClampedArray
   /** Text only: every letter by itself */
   letters?: Letter[]
+  /** Doodles only: how much of each pixel is a drawn line on top of a filled shape, 0..255 */
+  lines?: Uint8ClampedArray
 }
 
 /** A cut-out of one letter, in the same units as the whole picture. */
@@ -24,7 +26,7 @@ export interface Letter {
   width: number
   height: number
   data: Uint8ClampedArray
-  /** Has its own colours, as emoji do */
+  /** Has its own colors, as emoji do */
   own: boolean
 }
 
@@ -36,14 +38,16 @@ export interface InflateOptions {
   soften: number
   /** 0..1, how far the bulge reaches in from the edge. 1 is unlimited. */
   spread: number
-  /** 0..1, how strongly colour boundaries are pinched in */
+  /** 0..1, how strongly color boundaries are pinched in */
   seams: number
+  /** How far lines stand out from the shape they're on. 1 is as high as they're wide. */
+  raise: number
   /** Makes every letter a balloon of its own */
   letterwise: boolean
 }
 
 export interface InflatedShape {
-  /** Vertex positions in pixels, centred, y up. Outline vertices come last. */
+  /** Vertex positions in pixels, centered, y up. Outline vertices come last. */
   xy: Float32Array
   /** Solved height² per vertex, 0 on the outline */
   p: Float32Array
@@ -64,9 +68,9 @@ export interface InflatedShape {
   pMax: number
   contentWidth: number
   contentHeight: number
-  /** True when the artwork is all one colour */
+  /** True when the artwork is all one color */
   mono: boolean
-  /** True when that colour is black, white or a grey */
+  /** True when that color is black, white or a gray */
   plain: boolean
 }
 
@@ -262,7 +266,7 @@ function readMask({ data }: Raster, mask: InflateOptions['mask']) {
     } else {
       const lum =
         (0.2126 * data[i * 4] + 0.7152 * data[i * 4 + 1] + 0.0722 * data[i * 4 + 2]) / 255
-      // Stretch around mid-grey so near-white and near-black land cleanly on 0 and 1.
+      // Stretch around mid-gray so near-white and near-black land cleanly on 0 and 1.
       const t = Math.min(1, Math.max(0, (lum - 0.5) * 2 + 0.5))
       a[i] = alpha * (mask === 'light' ? t : 1 - t)
     }
@@ -340,7 +344,7 @@ interface Part {
   hi: number[]
 }
 
-/** Puts the parts in one mesh, centred, with all outline vertices at the end. */
+/** Puts the parts in one mesh, centered, with all outline vertices at the end. */
 function join(
   all: (Part | null)[],
   letters: Letter[],
@@ -425,7 +429,7 @@ function balloon(
   const n = w * h
   let a = mask
 
-  // Where to read each pixel's colour. Changes when the outline is grown past the artwork.
+  // Where to read each pixel's color. Changes when the outline is grown past the artwork.
   let colorAt: Int32Array | null = null
   if (Math.abs(opts.grow) > 1e-4) {
     const outer = new Float64Array(n)
@@ -476,10 +480,16 @@ function balloon(
   const lambda = opts.spread >= 0.995 ? Infinity : unit * (0.01 + 0.35 * opts.spread ** 2)
   const p = solve(a, null, w, h, 1 / (lambda * lambda))
   if (hasSeams) {
-    // Pinning colour edges all the way down would drag whole regions with them. Blending
+    // Pinning color edges all the way down would drag whole regions with them. Blending
     // with the unpinched dome keeps the overall roundness and leaves a crease.
     const pinched = solve(a, seam, w, h, 1 / (lambda * lambda))
     for (let i = 0; i < n; i++) p[i] += (pinched[i] - p[i]) * opts.seams
+  }
+  if (raster.lines && opts.raise > 0) {
+    // Each line is a tube lying on the balloon. Heights are the roots of p, so add those up.
+    const line = blur(Float32Array.from(raster.lines, (v) => v / 255), w, h, 0.8)
+    const tube = solve(line.map((v, i) => Math.min(v, a[i])), null, w, h, 0)
+    for (let i = 0; i < n; i++) p[i] = (Math.sqrt(p[i]) + opts.raise * Math.sqrt(tube[i])) ** 2
   }
   let pMax = 1e-6
   for (let i = 0; i < n; i++) if (p[i] > pMax) pMax = p[i]
@@ -619,7 +629,7 @@ function triangulate(
     xy[id * 2] = xi + ((j % w) - xi) * t + left
     xy[id * 2 + 1] = yi + (Math.floor(j / w) - yi) * t + top
     pixel[id] = i
-    // The inner neighbour has the more reliable slope; the outer one is clamped to zero.
+    // The inner neighbor has the more reliable slope; the outer one is clamped to zero.
     grad[id * 2] = gx(i)
     grad[id * 2 + 1] = gy(i)
     for (let c = 0; c < 3; c++) rgb[id * 3 + c] = toLinear[px(i, c)]

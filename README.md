@@ -1,6 +1,6 @@
 # puff
 
-Turns text, an SVG or a 3D model into animated ASCII. Text and SVGs are inflated into balloons first.
+Turns text, a doodle, an SVG or a 3D model into animated ASCII. All but the models are inflated into balloons first.
 
 ```sh
 npm install
@@ -12,6 +12,7 @@ Needs a browser with WebGL 2. Video export also needs WebCodecs (Chrome, Edge, r
 ## What goes in
 
 - **Text** in any bundled, system or uploaded font. Several lines and emoji work.
+- **Doodles** drawn right on the page, with mirroring and up to 12 copies around the middle as you draw.
 - **SVG** files, pasted SVG code, or PNG/JPG/WebP images.
 - **3D models** as GLB, glTF, OBJ, STL, PLY or FBX, including skinned animation, Draco and Meshopt.
   Pick a `.gltf` together with its `.bin` and textures.
@@ -22,25 +23,51 @@ Files can also be dropped anywhere on the page, and SVG code or images pasted.
 
 | On the artwork | |
 | --- | --- |
-| Press | Poke it. It dents, then wobbles back |
 | Drag | Orbit |
 | Shift-drag or right-drag | Move |
 | Scroll or pinch | Zoom |
-| Double-click the background | Recentre |
+| Double-click the background | Recenter |
 | Space | Play or pause |
 
-**Colour by: Full colour** shows the artwork's own colours. Text gets a new colour for each letter, and artwork with
-no colour at all, such as an STL file or a black icon, gets stripes. Pick those colours under **Palette**, or paste
+It opens paused, facing you. Press Play to see it move. Embeds play by themselves.
+
+**Color by: Gradient** runs from the characters' color to a second one, at any **Angle**: 0° is up, 90° to the
+right, 180° down. It's fitted to the artwork and keeps its angle on screen while the artwork turns.
+
+**Color by: Full color** shows the artwork's own colors. Text gets a new color for each letter, and artwork with
+no color at all, such as an STL file or a black icon, gets stripes. Pick those colors under **Palette**, or paste
 hex codes or the address of a palette from a site such as Coolors. The ready-made ones are in `src/paints.ts`.
 
-**Squish** in the Motion section sets how far it dents when pressed, and 0 turns that off. Embeds can be poked too,
-unless they react to nothing. Exported files never show a dent.
+**Jiggle when pressed** in the Motion section makes it dent under the cursor and wobble back. It's off to begin with.
+*Squish* sets how far it dents. Embeds jiggle too if the piece has it on, unless they react to nothing. Exported files
+never show a dent.
 
 Undo and redo are in the panel, or Cmd/Ctrl+Z and Shift+Cmd/Ctrl+Z. **Surprise me** restyles whatever is on
 stage and leaves your words or picture alone.
 
 Double-click any slider to reset it. Hover a control for a hint. Settings are kept between visits; uploaded
 models, images and fonts are not.
+
+## Doodles
+
+Pick **Doodle** under Source and draw. End a stroke where it started and it becomes a shape that can be filled. Strokes
+whose ends meet are joined, so an outline can be drawn in parts, or as one half against the mirror line.
+
+| On the pad | |
+| --- | --- |
+| Drag | Draw, or erase whole strokes with **Erase** |
+| Tap | A dot |
+| [ and ] | A smaller or bigger brush |
+| Shift-drag | A straight line, in steps of 15° |
+| Drag an end of the mirror line | Turn it. Shift snaps to 15° |
+| Escape | Drop the stroke, or finish |
+
+**Brush**, **Mirror** and **Copies** apply to the strokes drawn from then on, so one doodle can mix them. The strokes are
+kept as drawn: **Smoothing**, **Line noise**, **Fill** and **Outlines** can all be changed afterwards, and **Line width**
+makes every line thicker or thinner than its brush was. Under Fine-tune, *Raise lines* sets how far lines stand out from filled shapes, and *Join gaps* how close ends have to be.
+
+Doodles are saved between visits and travel in links. Very long ones lose a little detail there. The code is in
+`src/doodle.ts`, modeled on the doodle pad in Plotka.
 
 ## Puffing up
 
@@ -61,11 +88,14 @@ crinkle are under Fine-tune.
 | Video | MP4, always with a background |
 | Text | A `.txt` file or the clipboard |
 | Live embed | A script or an `<iframe>` that runs puff on another site |
-| Terminal | A shell script, a Node module, an asciinema recording or one coloured frame |
+| Terminal | A shell script, a Node module, an asciinema recording or one colored frame |
 
-Turn **Background** off in the Export menu to get a transparent GIF, PNG or HTML page. The background colour and
-background character are left out, and GIF and PNG are trimmed to the artwork, so the file can go straight onto
-a site. GIF has no partial transparency, so its characters get hard edges; PNG and HTML stay smooth.
+Pick **None** next to Background in the Color section, or turn **Background** off in the Export menu, to get a
+transparent GIF, PNG or HTML page. The background color and background character are left out, and GIF and PNG are
+trimmed to the artwork, so the file can go straight onto a site, and the stage shows a checkerboard where the file
+will be see-through. Opened by itself in a browser tab, a transparent picture gets a plain gray box behind it. That's
+the browser's, not the file's. GIF has no partial transparency, so its characters get hard edges; PNG and HTML stay
+smooth.
 
 Every motion setting completes a whole number of cycles per loop, so GIF, video and HTML repeat without a jump.
 
@@ -128,9 +158,9 @@ are already out there will change too. The same goes for the character set names
    A worker solves a Poisson equation over the shape with the outline held at zero. The square root of the
    result is the balloon's height: a disc gives an exact hemisphere.
 2. **Shade** (`src/engine/material.ts`). three.js renders the scene at 4×6 samples per character, writing lit
-   colour, normals with depth, and unlit colour in a single draw.
+   color, normals with depth, and unlit color in a single draw.
    Letters are posed through a small texture with one column each, and a poke is a dent on a spring
-   (`src/engine/poke.ts`). To find what's under the cursor, a few pixels are drawn again with positions for colours.
+   (`src/engine/poke.ts`). To find what's under the cursor, a few pixels are drawn again with positions for colors.
 3. **Pick characters** (`CELL_FRAG` in `src/engine/shaders.ts`). A pass with one pixel per character compares
    six regions of each cell with the measured ink of every glyph and keeps the closest.
 4. **Print** (`PRINT_FRAG`). Glyphs are copied from an atlas pixel for pixel. Text and HTML exports read the

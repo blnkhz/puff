@@ -1,9 +1,9 @@
 import { CHARSETS } from './looks'
-import { DEFAULTS, EXPORT_KEYS, RANGES, type Settings } from './settings'
+import { DEFAULTS, TOOL_KEYS, RANGES, type Settings } from './settings'
 import { TEXT_FONTS } from './fonts'
 import { PAINT_SETS } from './paints'
 
-/** Ink, paper, second colour. Each pair is readable on its own. */
+/** Ink, paper, second color. Each pair is readable on its own. */
 const COLORS: [ink: string, paper: string, ink2: string][] = [
   ['#ffc2dd', '#2417b8', '#7d8bff'],
   ['#1b1a1f', '#ecebe6', '#7a6f63'],
@@ -35,7 +35,7 @@ function weigh<T extends string>(odds: Record<T, number>): T {
   return entries.find(([, w]) => (at -= w) < 0)?.[0] ?? entries[0][0]
 }
 
-/** A random value on the setting's own steps, leaning towards the middle. */
+/** A random value on the setting's own steps, leaning toward the middle. */
 function between(key: keyof typeof RANGES, lo: number, hi: number) {
   const step = RANGES[key]![2]
   const t = (Math.random() + Math.random()) / 2
@@ -62,10 +62,12 @@ const PRINTS: { set: string; size: [number, number]; settings?: Partial<Settings
 ]
 const FACES = ['JetBrains Mono', 'Martian Mono', 'IBM Plex Mono', 'Space Mono', 'Courier Prime']
 
-/** What a surprise never touches: the words, the picture and how they were set up. */
+/** What a surprise never touches: the words, the picture, how they were set up, what a press does, and whether there's a background. */
 const KEEP = [
-  'source', 'text', 'textSpacing', 'textLeading', 'textAlign', 'svgSample', 'svgMask', 'quality',
-  'modelSample', 'clip', 'clipSpeed', 'rotX', 'rotY', 'rotZ', 'paints', ...EXPORT_KEYS,
+  'source', 'text', 'textSpacing', 'textLeading', 'textAlign', 'doodle', 'doodleFill', 'doodleOutline',
+  'doodleScale', 'doodleRaise', 'doodleSmooth', 'doodleNoise', 'doodleNoiseSize', 'doodleCorners', 'doodleJoin', 'doodleHoles',
+  'doodleEven', 'svgSample', 'svgMask', 'quality',
+  'modelSample', 'clip', 'clipSpeed', 'rotX', 'rotY', 'rotZ', 'paints', 'poke', 'exportBackground', ...TOOL_KEYS,
 ] as const satisfies (keyof Settings)[]
 
 /** A random style for whatever is on stage. Ranges are narrower than the sliders allow, to stay readable. */
@@ -73,18 +75,19 @@ export function surprise(now: Settings): Settings {
   const s: Settings = { ...DEFAULTS, ...Object.fromEntries(KEEP.map((k) => [k, now[k]])) }
   const flat = s.source !== 'model'
 
-  // Colour. Never the pair that's already showing.
+  // Color. Never the pair that's already showing.
   const [ink, paper, ink2] = pick(COLORS.filter((c) => c[1] !== now.paper))
   const onLight = brightness(paper) > brightness(ink)
   Object.assign(s, { ink, paper, ink2, invert: onLight })
   s.colorMode = weigh({
     solid: 5,
     tone: 2,
-    vertical: 1.2,
+    vertical: 2,
     iridescent: brightness(paper) < 40 ? 2.5 : 0,
     source: onLight ? 0 : 2.5,
   })
 
+  s.gradientAngle = s.colorMode === 'vertical' ? Math.floor(Math.random() * 24) * 15 : DEFAULTS.gradientAngle
   if (s.colorMode === 'source') s.paints = pick(PAINT_SETS).paints
 
   // Characters
@@ -132,7 +135,7 @@ export function surprise(now: Settings): Settings {
     }
     if (chance(0.22)) {
       // Detailed pictures lose their features sooner than letters do.
-      s.noise = between('noise', 0.1, s.source === 'svg' ? 0.28 : 0.55)
+      s.noise = between('noise', 0.1, s.source === 'text' ? 0.55 : 0.28)
       s.noiseSize = between('noiseSize', 0.25, 1)
     }
   }

@@ -1,5 +1,5 @@
 import { fontStack, textFont, uploadedFonts } from '../fonts'
-import { EXPORT_KEYS, type Settings } from '../settings'
+import { TOOL_KEYS, type Settings } from '../settings'
 import { encodeSettings, makeLink } from '../share'
 import type { Packed, PackedFont } from './element'
 import type { Piece } from './player'
@@ -98,7 +98,8 @@ async function packFonts(s: Settings): Promise<PackedFont[]> {
 /** One script with the player, the settings and every file the piece needs. */
 export async function bake(slug: string, label: string, piece: Piece): Promise<Blob> {
   const { settings: s, assets } = piece
-  const own = new Set<string>(EXPORT_KEYS)
+  const own = new Set<string>(TOOL_KEYS)
+  if (s.source !== 'doodle') own.add('doodle')
   if (assets.markup || assets.bitmap) own.add('svgSample')
   if (assets.files) own.add('modelSample')
 

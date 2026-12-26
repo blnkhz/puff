@@ -59,7 +59,7 @@ export interface Cells {
 
 /**
  * How the background is drawn. 'screen' is what you see. The other two leave it out,
- * colour and background character both: 'clear' has smooth edges, 'cutout' has every
+ * color and background character both: 'clear' has smooth edges, 'cutout' has every
  * pixel fully on or off.
  */
 export type Backing = 'screen' | 'clear' | 'cutout'
@@ -229,6 +229,7 @@ export class AsciiEngine {
         uColorMode: u(0),
         uInk: u(new Vector3()),
         uInk2: u(new Vector3()),
+        uGradient: u(new Vector3()),
         uPaper: u(new Vector3()),
         uSaturation: u(1),
         uShadowFade: u(0),
@@ -285,7 +286,7 @@ export class AsciiEngine {
 
   /** Pushes a dent in at a point of the canvas, in CSS pixels. Null when there's nothing there. */
   press(x: number, y: number): Poke | null {
-    if (!this.getSettings().squish) return null
+    if (!this.getSettings().poke) return null
     const spot = this.pick(x, y)
     return spot && this.pokes.press(spot)
   }
@@ -384,6 +385,12 @@ export class AsciiEngine {
 
   set phase(p: number) {
     this.time = MathUtils.clamp(p, 0, 0.99999) * this.getSettings().loop
+    this.invalidate()
+  }
+
+  /** Keeps its place in the loop when that gets longer or shorter. */
+  stretch(by: number) {
+    this.time *= by
     this.invalidate()
   }
 
@@ -772,6 +779,9 @@ export class AsciiEngine {
     c.uColorMode.value = COLOR_MODES[s.colorMode]
     setHex(c.uInk.value, s.ink)
     setHex(c.uInk2.value, s.ink2)
+    if (s.colorMode === 'vertical') {
+      this.aimGradient(s, offScreen ? offScreen.cellAspect * ch : cw, ch, c.uGradient.value as Vector3)
+    }
     setHex(c.uPaper.value, s.paper)
     c.uSaturation.value = s.saturation
     c.uShadowFade.value = s.shadowFade
@@ -821,7 +831,7 @@ export class AsciiEngine {
     }
 
     for (const { at, out, depth } of apart ? [] : this.pokes.list) {
-      // The whole thing gives way a little too, turning if it's hit off centre.
+      // The whole thing gives way a little too, turning if it's hit off center.
       const turn = new Vector3().crossVectors(out, at)
       const angle = turn.length() * 0.36 * depth * s.squish
       if (angle) stage.quaternion.multiply(new Quaternion().setFromAxisAngle(turn.normalize(), angle))
@@ -1001,6 +1011,40 @@ export class AsciiEngine {
       x: left - right,
       y: bottom - top,
     }
+  }
+
+  /**
+   * Runs the gradient across the artwork at the chosen angle on screen. It's fitted to the
+   * furthest the artwork reaches in a loop, so the colors hold still while it moves.
+   */
+  private aimGradient(s: Settings, cellWidth: number, cellHeight: number, out: Vector3) {
+    const { camera, halfSize: half } = this
+    const width = this.grid.x * cellWidth
+    const height = this.grid.y * cellHeight
+    const x = Math.sin(rad(s.gradientAngle))
+    const y = Math.cos(rad(s.gradientAngle))
+
+    // The same direction in the scene, then as the artwork sees it while it turns.
+    const along = new Vector3(x, y, 0).transformDirection(camera.matrixWorld)
+    let reach = 0
+    const steps = s.motion === 'still' ? 1 : 16
+    for (let i = 0; i < steps; i++) {
+      const a = (i / steps) * TAU
+      const turn =
+        s.motion === 'tumble' ? new Euler(a, a, 0)
+        : new Euler(0, s.motion === 'spin' ? a : s.motion === 'swing' ? Math.sin(a) * rad(s.swingAngle) : 0, 0)
+      const d = along.clone().applyQuaternion(new Quaternion().setFromEuler(turn).invert()).multiply(half)
+      // Words fill their box right into the corners. Most other things are rounder.
+      reach = Math.max(reach, s.source === 'text' ? Math.abs(d.x) + Math.abs(d.y) + Math.abs(d.z) : d.length())
+    }
+    const pixels = (reach * camera.projectionMatrix.elements[5] * height) / 2 / camera.position.length()
+    const center = new Vector3().project(camera)
+    const span = Math.max(1, 2 * pixels)
+    out.set(
+      (x * cellWidth) / span,
+      (y * cellHeight) / span,
+      0.5 - (x * (center.x + 1) * width + y * (center.y + 1) * height) / 2 / span,
+    )
   }
 
   private frame(s: Settings, phase: number, aspect: number) {

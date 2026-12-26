@@ -4,7 +4,7 @@ void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }
 `
 
 /**
- * One fragment per character cell. Decides which glyph goes there and in what colour.
+ * One fragment per character cell. Decides which glyph goes there and in what color.
  * The screen, copied text and exported files are all read from this pass's output.
  */
 export const CELL_FRAG = /* glsl */ `
@@ -15,7 +15,7 @@ precision highp sampler2D;
 layout(location = 0) out vec4 oCell;   // glyph index, tone, is outline, coverage
 layout(location = 1) out vec4 oColor;  // sRGB, opacity
 
-uniform sampler2D tLit;     // lit colour, premultiplied by coverage
+uniform sampler2D tLit;     // lit color, premultiplied by coverage
 uniform sampler2D tGeo;     // normal, nearness
 uniform sampler2D tAlbedo;
 uniform sampler2D tPrev;
@@ -37,8 +37,9 @@ uniform float uSharpness, uSteady, uShimmer, uSeed, uTrail;
 uniform int uOutline;       // 0 off, 1 over the fill, 2 only
 uniform float uThreshold;
 
-uniform int uColorMode;     // 0 solid, 1 tone, 2 vertical, 3 source, 4 iridescent
+uniform int uColorMode;     // 0 solid, 1 tone, 2 gradient, 3 source, 4 iridescent
 uniform vec3 uInk, uInk2, uPaper;
+uniform vec3 uGradient;     // how far along it is: dot(vec3(cell, 1), uGradient)
 uniform float uSaturation, uShadowFade;
 
 float hash(vec3 p) {
@@ -158,7 +159,7 @@ void main() {
         low = min(low, s[r]);
       }
       // Where the cell is evenly lit there is no shape to follow, so go by tone alone.
-      // Otherwise centred glyphs like + and * would never be picked for flat areas.
+      // Otherwise centered glyphs like + and * would never be picked for flat areas.
       float shapeWeight = mix(0.06, 1.0, smoothstep(0.08, 0.45, peak - low));
       int last = int(prev.r * 255.0 + 0.5);
       float best = 1e9;
@@ -195,22 +196,22 @@ void main() {
   if (uColorMode == 1) {
     color = mix(uInk2, uInk, smoothstep(0.0, 1.0, tone));
   } else if (uColorMode == 2) {
-    color = mix(uInk2, uInk, clamp((float(place.y) + 0.5) / float(uGrid.y - 2 * uSpare.y), 0.0, 1.0));
+    color = mix(uInk, uInk2, clamp(dot(vec3(vec2(cell) + 0.5, 1.0), uGradient), 0.0, 1.0));
   } else if (uColorMode == 3) {
     color = toSrgb(albedo);
-    float grey = dot(color, vec3(0.299, 0.587, 0.114));
-    color = clamp(mix(vec3(grey), color, uSaturation), 0.0, 1.0);
-    // Colours as dark or light as the paper can't be read, so ease those towards the ink.
+    float gray = dot(color, vec3(0.299, 0.587, 0.114));
+    color = clamp(mix(vec3(gray), color, uSaturation), 0.0, 1.0);
+    // Colors as dark or light as the paper can't be read, so ease those toward the ink.
     float a = luminance(color), b = luminance(uPaper);
     float ratio = (max(a, b) + 0.05) / (min(a, b) + 0.05);
-    // Some of the colour always stays, or half the letters would turn plain on light paper.
+    // Some of the color always stays, or half the letters would turn plain on light paper.
     color = mix(uInk, color, mix(0.4, 1.0, smoothstep(1.15, 2.6, ratio)));
   } else if (uColorMode == 4) {
     vec3 n = normalize(normal + 1e-5);
     float h = n.x * 0.35 + n.y * 0.5 + nearness * 0.4;
     vec3 rainbow = 0.5 + 0.5 * cos(6.2831853 * (h + vec3(0.0, 0.33, 0.67)));
-    float grey = dot(rainbow, vec3(0.299, 0.587, 0.114));
-    color = mix(uInk, clamp(mix(vec3(grey), rainbow, uSaturation), 0.0, 1.0), 0.75);
+    float gray = dot(rainbow, vec3(0.299, 0.587, 0.114));
+    color = mix(uInk, clamp(mix(vec3(gray), rainbow, uSaturation), 0.0, 1.0), 0.75);
   }
   float opacity = mix(1.0, clamp(tone * 1.4, 0.12, 1.0), uShadowFade);
 
@@ -264,7 +265,7 @@ void main() {
   vec4 color = texelFetch(tColor, cell, 0);
   float ink = texelFetch(tAtlas, at, 0).a;
   if (uHardEdge) {
-    // For GIF, where a pixel is either there or not: fade towards the paper colour
+    // For GIF, where a pixel is either there or not: fade toward the paper color
     // instead, and keep no half-covered pixels that would show up as a halo.
     if (ink > 0.42) outColor = vec4(mix(uPaper, color.rgb, color.a), 1.0);
     return;

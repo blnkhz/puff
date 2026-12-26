@@ -37,7 +37,7 @@ const SHARDS = /* glsl */ `
 uniform float uShards; // how many fit in one unit
 varying vec3 vRest;
 varying float vBurst;
-flat varying vec2 vLetter; // colour, number
+flat varying vec2 vLetter; // color, number
 vec3 shardAt(vec3 p) { return p * uShards + 0.8 * noise3(p * uShards * 0.68 + 3.0) + 0.5; }
 `
 
@@ -49,7 +49,7 @@ uniform bool uTwistUpright;
 uniform vec3 uWave; // amplitude, waves across, phase
 uniform vec2 uNoise; // amount, frequency
 uniform float uBurst;
-uniform int uLetterMode; // 0 no letters, 1 only coloured, 2 moving on their own
+uniform int uLetterMode; // 0 no letters, 1 only colored, 2 moving on their own
 uniform highp sampler2D tLetters; // one column per letter, see POSE_ROWS
 attribute float letter;
 
@@ -60,7 +60,7 @@ uniform vec3 uPokeSizes[${MAX_POKES}]; // reach across and into the shape, depth
 ${NOISE}
 ${SHARDS}
 // This vertex's letter, read once because deform runs several times.
-vec4 seat;  // middle, size, colour
+vec4 seat;  // middle, size, color
 vec4 air;   // width, height above the page, crinkle, burst
 vec4 shift; // offset
 vec4 lean;  // turn around x, y and z
@@ -120,7 +120,7 @@ vec3 deform(vec3 p) {
   p += pushed;
   if (uLetterMode == 2) {
     vec3 q = vec3((p.xy - seat.xy) * air.x, p.z * air.y);
-    // Neighbours overlap. A hair's difference in depth keeps flat ones from flickering.
+    // Neighbors overlap. A hair's difference in depth keeps flat ones from flickering.
     q.z += sign(q.z) * 0.004 * mod(letter, 2.0);
     q.yz = spin(q.yz, lean.x);
     q.zx = spin(q.zx, lean.y);
@@ -181,7 +181,7 @@ uniform float uPaintCount;
 vec3 paint(float i) { return uPaints[int(mod(i, uPaintCount))]; }
 ${NOISE}
 ${SHARDS}
-/** Wavy candy stripes, for artwork that has no colours to show. */
+/** Wavy candy stripes, for artwork that has no colors to show. */
 vec3 stripes(vec3 p) {
   float at = 2.1 * p.y + 1.3 * p.x + 0.8 * p.z + 0.9 * noise3(p * 1.4 + 5.0).x;
   return paint(floor(at));
@@ -249,7 +249,7 @@ export const shadeUniforms = () => ({
 
 /**
  * Makes the one material everything on stage uses. It lights the surface and, in the same
- * draw, writes normals, depth and unlit colour for the character pass to read.
+ * draw, writes normals, depth and unlit color for the character pass to read.
  */
 export class ShadeMaterials {
   readonly uniforms = shadeUniforms()

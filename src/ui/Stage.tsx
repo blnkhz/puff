@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { SLOP, type Poke } from '../engine/poke'
 import { DEFAULTS } from '../settings'
-import { getSettings, patch } from '../store'
+import { getSettings, patch, useSetting } from '../store'
 import { studio } from '../studio'
 
 const wrap = (deg: number) => ((((deg + 180) % 360) + 360) % 360) - 180
@@ -22,9 +22,10 @@ function moveBy(dx: number, dy: number, el: HTMLElement) {
   else patch({ shotX: clamp(s.shotX + x, -1.5, 1.5), shotY: clamp(s.shotY + y, -1.5, 1.5) })
 }
 
-/** The artwork. Press to dent it, drag to orbit, shift- or right-drag to shift, wheel or pinch to zoom. */
+/** The artwork. Drag to orbit, press to dent it if that's on, shift- or right-drag to shift, wheel or pinch to zoom. */
 export function Stage() {
   const host = useRef<HTMLDivElement>(null)
+  const poke = useSetting('poke')
 
   useEffect(() => studio.mount(host.current!), [])
 
@@ -56,7 +57,7 @@ export function Stage() {
       release()
       if (pointers.size === 1 && e.button === 0 && !e.shiftKey) {
         poke = studio.engine?.press(...spot(e)) ?? null
-        if (poke) pressed = { x: e.clientX, y: e.clientY }
+        pressed = { x: e.clientX, y: e.clientY }
       }
       el.classList.add('dragging')
     }
@@ -64,7 +65,7 @@ export function Stage() {
       const last = pointers.get(e.pointerId)
       if (!last) return
       if (pressed) {
-        // A finger is never quite still, and a poke shouldn't nudge the camera.
+        // A finger is never quite still, and a press shouldn't nudge the camera.
         if (Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) < SLOP) return
         release()
         pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
@@ -98,9 +99,9 @@ export function Stage() {
       zoomBy(Math.exp(-step * (e.ctrlKey ? 0.01 : 0.0015)))
     }
     const menu = (e: Event) => e.preventDefault()
-    const recentre = (e: MouseEvent) => {
+    const recenter = (e: MouseEvent) => {
       // Two quick pokes aren't a request to move the camera.
-      if (getSettings().squish && studio.engine?.pick(...spot(e))) return
+      if (getSettings().poke && studio.engine?.pick(...spot(e))) return
       if (getSettings().format !== 'window') return studio.fitShot()
       patch({
         camAz: DEFAULTS.camAz,
@@ -118,7 +119,7 @@ export function Stage() {
     el.addEventListener('pointercancel', up)
     el.addEventListener('wheel', wheel, { passive: false })
     el.addEventListener('contextmenu', menu)
-    el.addEventListener('dblclick', recentre)
+    el.addEventListener('dblclick', recenter)
     return () => {
       el.removeEventListener('pointerdown', down)
       el.removeEventListener('pointermove', move)
@@ -126,7 +127,7 @@ export function Stage() {
       el.removeEventListener('pointercancel', up)
       el.removeEventListener('wheel', wheel)
       el.removeEventListener('contextmenu', menu)
-      el.removeEventListener('dblclick', recentre)
+      el.removeEventListener('dblclick', recenter)
     }
   }, [])
 
@@ -136,7 +137,11 @@ export function Stage() {
       className="stage"
       role="img"
       aria-label="Animated ASCII artwork"
-      title="Press to poke, drag to orbit, shift-drag to move, scroll to zoom. Double-click the background to recentre."
+      title={
+        poke
+          ? 'Press to poke, drag to orbit, shift-drag to move, scroll to zoom. Double-click the background to recenter.'
+          : 'Drag to orbit, shift-drag to move, scroll to zoom, double-click to recenter.'
+      }
     />
   )
 }

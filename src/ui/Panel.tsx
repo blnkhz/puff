@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { readDoodle } from '../doodle'
 import { splitChars } from '../engine/glyphs'
 import { MONO_FONTS, TEXT_FONTS, fontStack, uploadedFonts } from '../fonts'
 import { CHARSETS, LOOKS, PALETTES } from '../looks'
@@ -13,6 +14,7 @@ import {
   FileButton,
   More,
   PaletteField,
+  Check,
   Section,
   Segmented,
   Select,
@@ -50,7 +52,7 @@ export function Panel() {
       <Tone />
       <Characters />
       <Type />
-      <Colour />
+      <Color />
     </aside>
   )
 }
@@ -106,7 +108,7 @@ function Source() {
   return (
     <Section
       title="Source"
-      keys={['text', 'textFont', 'textSpacing', 'textLeading', 'textAlign', 'svgMask', 'clipSpeed', 'rotX', 'rotY', 'rotZ', 'faceted']}
+      keys={['text', 'textFont', 'textSpacing', 'textLeading', 'textAlign', 'doodleFill', 'doodleOutline', 'doodleScale', 'doodleRaise', 'doodleSmooth', 'doodleNoise', 'doodleNoiseSize', 'doodleCorners', 'doodleJoin', 'doodleHoles', 'doodleEven', 'svgMask', 'clipSpeed', 'rotX', 'rotY', 'rotZ', 'faceted']}
     >
       <Segmented
         k="source"
@@ -114,11 +116,13 @@ function Source() {
         hideLabel
         options={[
           { value: 'text', label: 'Text' },
+          { value: 'doodle', label: 'Doodle' },
           { value: 'svg', label: 'SVG' },
           { value: 'model', label: '3D model' },
         ]}
       />
       {source === 'text' && <TextSource />}
+      {source === 'doodle' && <DoodleSource />}
       {source === 'svg' && <SvgSource />}
       {source === 'model' && <ModelSource />}
     </Section>
@@ -157,10 +161,43 @@ function TextSource() {
           label="Align"
           options={[
             { value: 'left', label: 'Left' },
-            { value: 'center', label: 'Centre' },
+            { value: 'center', label: 'Center' },
             { value: 'right', label: 'Right' },
           ]}
         />
+      </More>
+    </>
+  )
+}
+
+function DoodleSource() {
+  const doodle = useSetting('doodle')
+  const drawing = useStudio('drawing')
+  const noise = useSetting('doodleNoise')
+  const fill = useSetting('doodleFill')
+  const symmetrical = readDoodle(doodle).some(({ symmetry: { mirror, copies } }) => mirror || copies > 1)
+  if (!doodle) return <p className="note">Draw on the pad. Smoothing, noise, fill and outlines come after your first stroke.</p>
+  return (
+    <>
+      <div className="chips">
+        <button type="button" className="chip solid" onClick={() => studio.setDrawing(!drawing)}>
+          {drawing ? 'Done' : 'Edit doodle'}
+        </button>
+        <div className="checks">
+          <Check k="doodleFill" label="Fill" hint="Fills every closed shape" />
+          <Check k="doodleOutline" label="Outlines" hint="Traces closed shapes. Lines that don't close always show." />
+        </div>
+      </div>
+      <Slider k="doodleSmooth" label="Smoothing" hint="Evens out a shaky hand" />
+      <Slider k="doodleNoise" label="Line noise" hint="Makes the lines wander" />
+      <Slider k="doodleScale" label="Line width" unit="×" hint="Makes every line you've drawn thicker or thinner. For the next one, set the brush." />
+      <More>
+        {fill && <Slider k="doodleRaise" label="Raise lines" hint="How far lines stand out from filled shapes" />}
+        <Slider k="doodleNoiseSize" label="Line noise size" hint="From jittery to a slow wander. Needs some line noise." />
+        <Slider k="doodleJoin" label="Join gaps" hint="Ends this close together are joined, which is what makes a shape closed" />
+        <Toggle k="doodleCorners" label="Keep sharp corners" hint="Smooths between corners instead of rounding them off" />
+        <Toggle k="doodleHoles" label="Cut holes" hint="A shape inside another shape makes a hole in it" />
+        {symmetrical && noise > 0 && <Toggle k="doodleEven" label="Mirror the noise" hint="Keeps mirrored and repeated strokes identical" />}
       </More>
     </>
   )
@@ -297,7 +334,10 @@ function ModelSource() {
 }
 
 function Inflate() {
-  const svg = useSetting('source') === 'svg'
+  const source = useSetting('source')
+  const fill = useSetting('doodleFill')
+  const outline = useSetting('doodleOutline')
+  const seams = source === 'svg' || (source === 'doodle' && fill && outline)
   return (
     <Section title="Inflate" keys={['inflate', 'depth', 'spread', 'profile', 'grow', 'soften', 'seams', 'noise', 'noiseSize', 'quality']}>
       <Slider k="inflate" label="Air" hint="0 is flat, 1 is perfectly round" />
@@ -309,7 +349,7 @@ function Inflate() {
         <Slider k="profile" label="Profile" hint="Low is boxy, 0.5 is round, high is peaked" />
         <Slider k="grow" label="Thicken" hint="Moves the outline out or in" />
         <Slider k="soften" label="Soften corners" />
-        {svg && <Slider k="seams" label="Seams" hint="Pinches the surface where colours meet, so each part puffs up on its own" />}
+        {seams && <Slider k="seams" label="Seams" hint="Pinches the surface where colors meet, so each part puffs up on its own" />}
         <Segmented
           k="quality"
           label="Mesh"
@@ -330,10 +370,12 @@ function Motion() {
   const source = useSetting('source')
   const letterwise = useSetting('letterwise') && source === 'text'
   const solid = source === 'model'
+  const poke = useSetting('poke')
+  const playing = useStudio('playing')
   return (
     <Section
       title="Motion"
-      keys={['motion', 'loop', 'turns', 'reverse', 'swingAngle', 'bob', 'breathe', 'twist', 'wave', 'waveCount', 'lightOrbit', 'fps', 'puff', 'puffTime', 'puffBounce', 'puffBreaths', 'puffCrinkle', 'letterwise', 'stagger', 'letterBob', 'squish']}
+      keys={['motion', 'loop', 'turns', 'reverse', 'swingAngle', 'bob', 'breathe', 'twist', 'wave', 'waveCount', 'lightOrbit', 'fps', 'puff', 'puffTime', 'puffBounce', 'puffBreaths', 'puffCrinkle', 'letterwise', 'stagger', 'letterBob', 'poke', 'squish']}
     >
       <Segmented
         k="motion"
@@ -346,6 +388,15 @@ function Motion() {
           { value: 'still', label: 'Still' },
         ]}
       />
+      {!playing && (
+        <p className="note paused">
+          Paused.
+          <button type="button" className="reset" onClick={() => studio.setPlaying(true)}>
+            Play
+          </button>
+          to see it move.
+        </p>
+      )}
       <Slider k="loop" label="Loop length" unit="s" />
       {motion === 'swing' && <Slider k="swingAngle" label="Swing angle" unit="°" />}
       {motion !== 'still' && <Slider k="turns" label={motion === 'swing' ? 'Swings per loop' : 'Turns per loop'} />}
@@ -372,7 +423,8 @@ function Motion() {
         <Slider k="stagger" label="Take turns" hint="0 puffs up all letters together, 1 starts the last one half a loop after the first" />
       )}
       {letterwise && <Slider k="letterBob" label="Letter bob" hint="Lets every letter float about on its own" />}
-      <Slider k="squish" label="Squish" hint="How far it dents when you press the artwork. 0 turns that off." />
+      <Toggle k="poke" label="Jiggle when pressed" hint="Press the artwork and it dents, then wobbles back" />
+      {poke && <Slider k="squish" label="Squish" hint="How far it dents" />}
       <More>
         {puff !== 'off' && (
           <>
@@ -468,7 +520,7 @@ function Tone() {
         <Slider k="levels" label="Steps" hint="Limits shading to a few flat steps. 0 is off." />
         <Slider k="dither" label="Dither" />
         <Slider k="depthFade" label="Depth fade" hint="Dims whatever is further away" />
-        <Slider k="textureMix" label="Surface colour" hint="How much the original colours affect the shading" />
+        <Slider k="textureMix" label="Surface color" hint="How much the original colors affect the shading" />
       </More>
     </Section>
   )
@@ -581,24 +633,36 @@ function Type() {
   )
 }
 
-function Colour() {
+function Color() {
+  const background = useSetting('exportBackground')
   const mode = useSetting('colorMode')
   const ink = useSetting('ink')
   const paper = useSetting('paper')
   const paintable = useStudio('paintable')
   return (
-    <Section title="Colour" keys={['ink', 'paper', 'colorMode', 'ink2', 'paints', 'saturation', 'shadowFade', 'trails']}>
+    <Section title="Color" keys={['ink', 'paper', 'exportBackground', 'colorMode', 'ink2', 'gradientAngle', 'paints', 'saturation', 'shadowFade', 'trails']}>
       <ColorField k="ink" label="Characters" />
-      <ColorField k="paper" label="Background" />
+      <ColorField k="paper" label="Background" off={!background} also={{ exportBackground: true }}>
+        <button
+          type="button"
+          className="chip"
+          aria-label="No background"
+          aria-pressed={!background}
+          title="Leaves the background out, here and in what you export. Videos always have one."
+          onClick={() => patch({ exportBackground: !background })}
+        >
+          None
+        </button>
+      </ColorField>
       <div className="palettes">
-        {PALETTES.map(([i, p]) => (
+        {PALETTES.map(([i, p, second]) => (
           <button
             type="button"
             key={i + p}
             aria-label={`${i} on ${p}`}
             aria-pressed={ink === i && paper === p}
             style={{ background: p, color: i }}
-            onClick={() => patch({ ink: i, paper: p })}
+            onClick={() => patch({ ink: i, paper: p, ink2: second })}
           >
             a
           </button>
@@ -607,18 +671,21 @@ function Colour() {
           Swap
         </button>
       </div>
-      <Select label="Colour by" value={mode} onChange={(v) => patch({ colorMode: v as Settings['colorMode'] })}>
-        <option value="solid">One colour</option>
+      <Select label="Color by" value={mode} onChange={(v) => patch({ colorMode: v as Settings['colorMode'] })}>
+        <option value="solid">One color</option>
+        <option value="vertical">Gradient</option>
         <option value="tone">Light and shadow</option>
-        <option value="vertical">Top to bottom</option>
-        <option value="source">Full colour</option>
+        <option value="source">Full color</option>
         <option value="iridescent">Iridescent</option>
       </Select>
       {(mode === 'tone' || mode === 'vertical') && (
-        <ColorField k="ink2" label={mode === 'tone' ? 'Shadows' : 'Bottom'} />
+        <ColorField k="ink2" label={mode === 'tone' ? 'Shadows' : 'Fades to'} />
+      )}
+      {mode === 'vertical' && (
+        <Slider k="gradientAngle" label="Angle" unit="°" hint="0° runs up, 90° to the right, 180° down" />
       )}
       {mode === 'source' && paintable && <PaletteField />}
-      {mode === 'source' && !paintable && <p className="note">This artwork has colours of its own, so there&rsquo;s no palette to pick.</p>}
+      {mode === 'source' && !paintable && <p className="note">This artwork has colors of its own, so there&rsquo;s no palette to pick.</p>}
       {(mode === 'source' || mode === 'iridescent') && <Slider k="saturation" label="Saturation" />}
       <More>
         <Slider k="shadowFade" label="Fade shadows" hint="Makes sparse characters more see-through" />

@@ -6,7 +6,7 @@ export interface GifSetup {
   height: number
   /** Milliseconds per frame */
   delay: number
-  /** Entry 0 stands for "nothing here" and is never matched to a colour. */
+  /** Entry 0 stands for "nothing here" and is never matched to a color. */
   palette: Rgb[]
   transparent: boolean
 }
@@ -21,7 +21,7 @@ let setup: GifSetup
 /** What is on show after the last frame, as palette entries */
 let shown: Uint8Array | null = null
 
-/** Palette entry for a colour. Exact matches stay exact, so the paper never shifts shade. */
+/** Palette entry for a color. Exact matches stay exact, so the paper never shifts shade. */
 function match(r: number, g: number, b: number) {
   const hit = exact.get((r << 16) | (g << 8) | b)
   if (hit !== undefined) return hit
@@ -69,7 +69,7 @@ function addFrame(buffer: ArrayBuffer) {
     palette: first ? palette : undefined,
     delay,
     repeat: 0,
-    // Fewer bits when there are few colours, which compresses better.
+    // Fewer bits when there are few colors, which compresses better.
     colorDepth: Math.max(2, Math.ceil(Math.log2(palette.length))),
     transparent: transparent || !first,
     transparentIndex: 0,

@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { DEFAULTS, EXPORT_KEYS, sanitize, type Settings } from './settings'
+import { DEFAULTS, TOOL_KEYS, sanitize, type Settings } from './settings'
 
 const STORAGE_KEY = 'ascii-puff:settings'
 
@@ -67,7 +67,7 @@ function step(from: Settings[], to: Settings[]) {
   if (!next) return
   to.push(state)
   last.what = ''
-  const keep = Object.fromEntries(EXPORT_KEYS.map((k) => [k, state[k]]))
+  const keep = Object.fromEntries(TOOL_KEYS.map((k) => [k, state[k]]))
   commit({ ...next, ...keep })
 }
 
@@ -78,7 +78,7 @@ export const redo = () => step(future, past)
 export function patch(next: Partial<Settings>, separate = false) {
   const keys = Object.keys(next) as (keyof Settings)[]
   if (keys.every((k) => Object.is(state[k], next[k]))) return
-  if (keys.some((k) => !(EXPORT_KEYS as readonly string[]).includes(k))) {
+  if (keys.some((k) => !(TOOL_KEYS as readonly string[]).includes(k))) {
     remember(keys.join(), separate)
   }
   commit({ ...state, ...next })

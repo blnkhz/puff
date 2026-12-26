@@ -1,7 +1,8 @@
+import { BRUSH, MAX_BRUSH, MAX_COPIES, MAX_DOODLE } from './doodle'
 import { PAINT_SETS, readPaints } from './paints'
 
 export interface Settings {
-  source: 'text' | 'svg' | 'model'
+  source: 'text' | 'doodle' | 'svg' | 'model'
 
   // Text
   text: string
@@ -10,11 +11,35 @@ export interface Settings {
   textLeading: number
   textAlign: 'left' | 'center' | 'right'
 
+  // Doodle, see doodle.ts
+  /** The strokes as drawn, before any of the changes below */
+  doodle: string
+  doodleFill: boolean
+  doodleOutline: boolean
+  /** Makes every line wider or thinner than its brush was */
+  doodleScale: number
+  /** How far lines stand out from filled shapes */
+  doodleRaise: number
+  doodleSmooth: number
+  doodleNoise: number
+  doodleNoiseSize: number
+  doodleCorners: boolean
+  /** Ends this close join up, where the short side of the pad is 1000 */
+  doodleJoin: number
+  doodleHoles: boolean
+  doodleEven: boolean
+  // For the next stroke. Each one remembers its own.
+  /** Width of the brush, where the short side of the pad is 1000 */
+  doodleBrush: number
+  doodleMirror: boolean
+  doodleCopies: number
+  doodleAngle: number
+
   // SVG
   svgSample: string
   svgMask: 'alpha' | 'dark' | 'light'
 
-  // Inflating (text + SVG)
+  // Inflating (everything but models)
   inflate: number
   depth: number
   spread: number
@@ -59,7 +84,9 @@ export interface Settings {
   /** How far apart the first and last letter puff up, 1 being half the loop */
   stagger: number
   letterBob: number
-  /** How far it dents when pressed */
+  /** Whether it dents and jiggles when pressed */
+  poke: boolean
+  /** How far it dents */
   squish: number
 
   // Camera
@@ -110,19 +137,23 @@ export interface Settings {
   letterSpacing: number
   lineHeight: number
 
-  // Colour
+  // Color
   ink: string
   paper: string
+  /** Off leaves the paper out, on the stage and in everything but videos */
+  exportBackground: boolean
+  /** `vertical` is the gradient. It could only run downwards once, and links still use the name. */
   colorMode: 'solid' | 'tone' | 'vertical' | 'source' | 'iridescent'
   ink2: string
-  /** Hex codes with dots between them. Colours for artwork that has none, see paints.ts. */
+  /** Which way the gradient runs, from ink to ink2, as in CSS: 0 is up, 90 is to the right */
+  gradientAngle: number
+  /** Hex codes with dots between them. Colors for artwork that has none, see paints.ts. */
   paints: string
   saturation: number
   shadowFade: number
   trails: number
 
   // Export
-  exportBackground: boolean
   /** Shape of videos, images and GIFs, see formats.ts */
   format: 'window' | 'story' | 'portrait' | 'square' | 'wide'
   /** Zoom and position inside that shape, apart from the camera's own */
@@ -148,6 +179,23 @@ export const DEFAULTS: Settings = {
   textSpacing: 0,
   textLeading: 0.9,
   textAlign: 'center',
+
+  doodle: '',
+  doodleFill: true,
+  doodleOutline: true,
+  doodleScale: 1,
+  doodleRaise: 1.5,
+  doodleSmooth: 0.4,
+  doodleNoise: 0,
+  doodleNoiseSize: 0.4,
+  doodleCorners: true,
+  doodleJoin: 40,
+  doodleHoles: true,
+  doodleEven: true,
+  doodleBrush: BRUSH,
+  doodleMirror: false,
+  doodleCopies: 1,
+  doodleAngle: 90,
 
   svgSample: 'smiley',
   svgMask: 'alpha',
@@ -191,6 +239,7 @@ export const DEFAULTS: Settings = {
   letterwise: false,
   stagger: 0.5,
   letterBob: 0.35,
+  poke: false,
   squish: 0.75,
 
   camAz: 0,
@@ -238,14 +287,15 @@ export const DEFAULTS: Settings = {
 
   ink: '#ffc2dd',
   paper: '#2417b8',
+  exportBackground: true,
   colorMode: 'solid',
   ink2: '#7d8bff',
+  gradientAngle: 180,
   paints: PAINT_SETS[0].paints,
   saturation: 1,
   shadowFade: 0,
   trails: 0,
 
-  exportBackground: true,
   format: 'window',
   shotZoom: 1,
   shotX: 0,
@@ -266,6 +316,15 @@ type NumberKey = { [K in keyof Settings]: Settings[K] extends number ? K : never
 export const RANGES: Partial<Record<NumberKey, [min: number, max: number, step: number]>> = {
   textSpacing: [-0.3, 0.8, 0.01],
   textLeading: [0.5, 2, 0.01],
+  doodleScale: [0.25, 4, 0.05],
+  doodleBrush: [10, MAX_BRUSH, 2],
+  doodleRaise: [0, 3, 0.05],
+  doodleSmooth: [0, 1, 0.01],
+  doodleNoise: [0, 1, 0.01],
+  doodleNoiseSize: [0, 1, 0.01],
+  doodleJoin: [0, 150, 5],
+  doodleCopies: [1, MAX_COPIES, 1],
+  doodleAngle: [0, 180, 1],
   clip: [-1, 999, 1],
   clipSpeed: [0.1, 4, 0.01],
   rotX: [-180, 180, 1],
@@ -325,6 +384,7 @@ export const RANGES: Partial<Record<NumberKey, [min: number, max: number, step: 
   fontWeight: [100, 900, 100],
   letterSpacing: [0.5, 2.5, 0.01],
   lineHeight: [0.4, 2, 0.01],
+  gradientAngle: [0, 360, 1],
   saturation: [0, 2.5, 0.01],
   shadowFade: [0, 1, 0.01],
   trails: [0, 2, 0.01],
@@ -336,7 +396,7 @@ export const RANGES: Partial<Record<NumberKey, [min: number, max: number, step: 
 }
 
 const CHOICES = {
-  source: ['text', 'svg', 'model'],
+  source: ['text', 'doodle', 'svg', 'model'],
   textAlign: ['left', 'center', 'right'],
   svgMask: ['alpha', 'dark', 'light'],
   quality: ['draft', 'normal', 'fine'],
@@ -355,6 +415,7 @@ const CHOICES = {
 
 const MAX_LENGTH: Partial<Record<keyof Settings, number>> = {
   text: 500,
+  doodle: MAX_DOODLE,
   charset: 400,
   edgeChars: 8,
   backdrop: 8,
@@ -392,9 +453,8 @@ export function sanitize(input: Record<string, unknown>): Partial<Settings> {
   return out
 }
 
-/** How the next export is made, not part of the artwork, so undo and links leave these alone. */
-export const EXPORT_KEYS = [
-  'exportBackground',
+/** How the next export or stroke is made. Not part of the artwork, so undo and links leave these alone. */
+export const TOOL_KEYS = [
   'format',
   'shotZoom',
   'shotX',
@@ -407,4 +467,8 @@ export const EXPORT_KEYS = [
   'terminalFormat',
   'terminalCols',
   'terminalColors',
+  'doodleBrush',
+  'doodleMirror',
+  'doodleCopies',
+  'doodleAngle',
 ] as const satisfies (keyof Settings)[]

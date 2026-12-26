@@ -86,7 +86,7 @@ export default function EmbedDialog({ onClose }: { onClose: () => void }) {
             { value: 'none', label: 'Nothing' },
           ]}
         />
-        {s.embedReact !== 'none' && s.squish > 0 && <p className="note">Visitors can poke it too. Try it above.</p>}
+        {s.embedReact !== 'none' && s.poke && s.squish > 0 && <p className="note">Visitors can poke it too. Try it above.</p>}
         <Toggle k="embedIntro" label="Puff up when it scrolls into view" hint="Once, using the puff time and bounce from Motion" />
         <Toggle k="exportBackground" label="Background" hint="Off lets the page show through" />
         <Tabs
@@ -131,8 +131,8 @@ export default function EmbedDialog({ onClose }: { onClose: () => void }) {
           )}
           {frame.missing.length > 0 && (
             <p className="warn">
-              It can&rsquo;t carry your {frame.missing.join(' or ')}, so a built-in one is used. Host it on your own site to
-              keep yours.
+              It can&rsquo;t carry your {frame.missing.join(' or ')}, so it won&rsquo;t show yours. Host it on your own site
+              to keep it.
             </p>
           )}
           <p>Paste this where it should go. Works in most site builders.</p>

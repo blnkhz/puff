@@ -30,7 +30,7 @@ export function FormatBar() {
         {format.width * FORMAT_SCALE} × {format.height * FORMAT_SCALE}
       </span>
       <Slider k="shotZoom" label="Zoom" unit="×" hint="Only for this format. Scrolling over the artwork does the same." />
-      <button type="button" className="chip" title="Centre it, clear of the guides if they're on" onClick={studio.fitShot}>
+      <button type="button" className="chip" title="Center it, clear of the guides if they're on" onClick={studio.fitShot}>
         Fit
       </button>
       {s.format === 'story' && (

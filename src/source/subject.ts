@@ -15,7 +15,7 @@ import type { InflatedShape } from './inflate'
 
 /** The letters of a text. The engine writes how each one is posed into the texture. */
 export interface Letters {
-  /** Middle of each one, its size, and which colour of the palette it gets. -1 keeps its own. */
+  /** Middle of each one, its size, and which color of the palette it gets. -1 keeps its own. */
   list: { x: number; y: number; size: number; paint: number }[]
   /** A typical size */
   size: number
@@ -27,15 +27,15 @@ export interface Letters {
 /** Rows of the pose texture. The shader reads them in this order. */
 export const POSE_ROWS = 4
 
-/** Something the engine can put on stage, already centred and scaled to about ±1. */
+/** Something the engine can put on stage, already centered and scaled to about ±1. */
 export interface Subject {
   root: Object3D
   half: Vector3
   /** Flat things breathe by getting fatter, solid ones by growing. */
   kind: 'flat' | 'solid'
-  /** One-colour artwork is shaded as white clay so black icons don't vanish. */
+  /** One-color artwork is shaded as white clay so black icons don't vanish. */
   mono: boolean
-  /** Artwork without any colour, such as an STL file or a black icon */
+  /** Artwork without any color, such as an STL file or a black icon */
   plain: boolean
   letters: Letters | null
   clips: { name: string; duration: number }[]
@@ -68,7 +68,7 @@ export class InflatedSubject implements Subject {
   constructor(shape: InflatedShape, params: InflateParams, materials: ShadeMaterials) {
     this.shape = shape
     this.mono = shape.mono
-    // Text is coloured by letter instead.
+    // Text is colored by letter instead.
     this.plain = shape.plain && !shape.letter
     const n = shape.p.length
     const rimCount = n - shape.rimStart

@@ -1,8 +1,9 @@
 import { useSyncExternalStore } from 'react'
 import { AsciiEngine, type ShotBox } from './engine/AsciiEngine'
+import { restPhase } from './engine/puff'
 import { MONO_FONTS, addFontFile, isFontFile, textFont, uploadedFonts } from './fonts'
 import { formatOf, guideOf } from './formats'
-import { DEFAULTS, EXPORT_KEYS, type Settings } from './settings'
+import { DEFAULTS, TOOL_KEYS, type Settings } from './settings'
 import { getSettings, open, patch, repair, subscribe } from './store'
 import { isLink, readLink, settingsFrom, unpackSvg } from './share'
 import { inflateOptions, makeModel, makeRaster, type Assets } from './source/build'
@@ -26,11 +27,13 @@ export interface StudioState {
   /** Short confirmation, such as "Copied" */
   notice: string | null
   playing: boolean
+  /** Whether the doodle pad covers the stage */
+  drawing: boolean
   /** Files added this session, newest last */
   svgs: Upload[]
   models: Upload[]
   clips: { name: string; duration: number }[]
-  /** Whether what's on stage takes its colours from the palette */
+  /** Whether what's on stage takes its colors from the palette */
   paintable: boolean
   /** Where the picture that will be exported is on the stage. Null when that's all of it. */
   shotBox: ShotBox | null
@@ -75,7 +78,9 @@ export class Studio {
     busy: null,
     exporting: null,
     notice: null,
-    playing: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    // Nothing moves until someone presses Play.
+    playing: false,
+    drawing: false,
     svgs: [],
     models: [],
     clips: [],
@@ -132,7 +137,7 @@ export class Studio {
     if (!isLink(location.hash)) return
     const link = readLink(location.hash)
     const now = getSettings()
-    const mine = Object.fromEntries(EXPORT_KEYS.map((k) => [k, now[k]]))
+    const mine = Object.fromEntries(TOOL_KEYS.map((k) => [k, now[k]]))
     const next: Settings = { ...settingsFrom(link), ...mine }
     if (link.svg) {
       const id = newId()
@@ -144,6 +149,7 @@ export class Studio {
       next.svgSample = id
     }
     this.leaveLink?.()
+    this.set({ drawing: false })
     open({ ...next, ...this.available(next) })
     // The link stays in the address bar until something changes, so a reload shows it again.
     this.leaveLink = subscribe(() => {
@@ -171,6 +177,7 @@ export class Studio {
     }
     const engine = this.engine
     engine.playing = this.state.playing
+    engine.phase = restPhase(getSettings())
     engine.onStats = ({ cols, rows, fps }) => {
       const s = this.state
       if (cols !== s.cols || rows !== s.rows || fps !== s.fps) this.set({ cols, rows, fps })
@@ -178,6 +185,7 @@ export class Studio {
     engine.onShotBox = (shotBox) => {
       if (JSON.stringify(shotBox) !== JSON.stringify(this.state.shotBox)) this.set({ shotBox })
     }
+    engine.backing = getSettings().exportBackground ? 'screen' : 'clear'
     this.syncShot()
     this.inflater = new InflateClient()
     this.sourceKey = ''
@@ -185,8 +193,14 @@ export class Studio {
     let previous = getSettings()
     const unsubscribe = subscribe(() => {
       const s = getSettings()
+      // Without a background the stage shows what's behind it, as the saved file will.
+      engine.backing = s.exportBackground ? 'screen' : 'clear'
       engine.invalidate()
       this.syncShot()
+      if (s.loop !== previous.loop) engine.stretch(s.loop / previous.loop)
+      // Paused where a balloon is flat, there would be nothing to see.
+      if (!this.state.playing && s.puff !== previous.puff) engine.phase = restPhase(s)
+      if (s.source !== 'doodle' && this.state.drawing) this.set({ drawing: false })
       if (
         this.flat &&
         (s.inflate !== previous.inflate || s.depth !== previous.depth || s.profile !== previous.profile)
@@ -231,7 +245,12 @@ export class Studio {
 
   setPlaying(playing: boolean) {
     if (this.engine) this.engine.playing = playing
-    this.set({ playing })
+    this.set({ playing, drawing: this.state.drawing && !playing })
+  }
+
+  /** Opens or closes the doodle pad. */
+  setDrawing(drawing: boolean) {
+    if (drawing !== this.state.drawing) this.set({ drawing })
   }
 
   dismissError = () => this.set({ error: null })
@@ -241,7 +260,7 @@ export class Studio {
   notify(notice: string) {
     clearTimeout(this.noticeTimer)
     this.set({ notice })
-    this.noticeTimer = window.setTimeout(() => this.set({ notice: null }), 3500)
+    this.noticeTimer = window.setTimeout(() => this.set({ notice: null }), Math.max(3500, notice.length * 65))
   }
 
   private abort: AbortController | null = null
@@ -251,7 +270,7 @@ export class Studio {
   async export(label: string, job: (engine: AsciiEngine, ctl: ExportControl) => Promise<string>) {
     if (!this.engine || this.state.exporting) return
     const abort = (this.abort = new AbortController())
-    this.set({ exporting: { label, progress: 0 }, error: null })
+    this.set({ exporting: { label, progress: 0 }, error: null, drawing: false })
     try {
       const done = await job(this.engine, {
         signal: abort.signal,
@@ -354,16 +373,20 @@ export class Studio {
   }
 
   private rasterKey(s: Settings) {
-    return s.source === 'text'
-      ? JSON.stringify([s.text, s.textFont, s.textSpacing, s.textLeading, s.textAlign, s.quality])
-      : JSON.stringify([s.svgSample, s.quality])
+    if (s.source === 'text') {
+      return JSON.stringify([s.text, s.textFont, s.textSpacing, s.textLeading, s.textAlign, s.quality])
+    }
+    if (s.source !== 'doodle') return JSON.stringify([s.svgSample, s.quality])
+    const shape = [s.doodleScale, s.doodleSmooth, s.doodleNoise, s.doodleNoiseSize, s.doodleJoin]
+    const ways = [s.doodleFill, s.doodleOutline, s.doodleCorners, s.doodleHoles, s.doodleEven]
+    return JSON.stringify([s.doodle, shape, ways, s.colorMode === 'source' && s.paints, s.quality])
   }
 
   private keyFor(s: Settings) {
     if (s.source === 'model') return `model:${s.modelSample}`
     const mask = s.source === 'svg' ? s.svgMask : 'alpha'
     const split = s.source === 'text' && s.letterwise
-    return `${s.source}:${this.rasterKey(s)}:${[mask, s.grow, s.soften, s.spread, s.seams, split]}`
+    return `${s.source}:${this.rasterKey(s)}:${[mask, s.grow, s.soften, s.spread, s.seams, s.source === 'doodle' && s.doodleRaise, split]}`
   }
 
   /** Uploaded artwork for whatever is on stage. Empty for text and samples. */
@@ -389,17 +412,25 @@ export class Studio {
     this.engine.setSubject(this.flat)
     if (this.state.clips.length) this.set({ clips: [] })
     if (this.flat) this.setPaintable(this.flat)
-    if (!shape && (s.source === 'svg' || s.text.trim())) {
+    if (shape) return
+    if (s.source === 'svg') {
+      throw new Error('Nothing left to inflate. Try a different "Cut out" setting, or less thinning.')
+    }
+    if (s.source === 'text' && s.text.trim()) {
+      throw new Error('Nothing left to inflate. Try less thinning, or a font that has these characters.')
+    }
+    if (s.source === 'doodle' && s.doodle) {
       throw new Error(
-        s.source === 'svg'
-          ? 'Nothing left to inflate. Try a different "Cut out" setting, or less thinning.'
-          : 'Nothing left to inflate. Try less thinning, or a font that has these characters.',
+        s.doodleFill || s.doodleOutline
+          ? 'Nothing left to inflate. Try less thinning, or wider lines.'
+          : "Fill and outlines are both off, so there's nothing to show.",
       )
     }
   }
 
   private setPaintable({ plain, letters }: Subject) {
-    const paintable = plain || !!letters?.list.some((l) => l.paint >= 0)
+    // Doodles are painted with the palette before they're inflated.
+    const paintable = getSettings().source === 'doodle' || plain || !!letters?.list.some((l) => l.paint >= 0)
     if (paintable !== this.state.paintable) this.set({ paintable })
   }
 

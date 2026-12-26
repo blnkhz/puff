@@ -1,5 +1,5 @@
 /**
- * Colours lent to text and to artwork that has none of its own, so "Full colour" always has
+ * Colors lent to text and to artwork that has none of its own, so "Full color" always has
  * something to show. A palette is kept as one setting: hex codes with dots between them.
  */
 export const PAINT_SETS: { label: string; paints: string }[] = [
