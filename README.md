@@ -97,6 +97,11 @@ will be see-through. Opened by itself in a browser tab, a transparent picture ge
 the browser's, not the file's. GIF has no partial transparency, so its characters get hard edges; PNG and HTML stay
 smooth.
 
+GIFs store only what changes from one frame to the next, with four shades from paper to ink. Set **GIF edges** to
+*Crisp* to use nothing but the colors you picked, which makes the file about a quarter smaller. Transparent GIFs are
+always crisp, and larger, because GIF can't erase: every frame has to be stored whole. If a file is still too big,
+lower the frame rate or shorten the loop.
+
 Every motion setting completes a whole number of cycles per loop, so GIF, video and HTML repeat without a jump.
 
 ### Formats

@@ -435,8 +435,9 @@ export class AsciiEngine {
     this.offScreen = offScreen
     this.pokes.list = []
     try {
-      // Run up to the start so trails from the end of the loop are already there.
-      const warmup = Math.min(count, Math.ceil(fps * (trails > 0 ? trails * 4 + 0.2 : 0.2)))
+      // Run up to the start so trails from the end of the loop are already there, and
+      // characters that stick with what they were have settled. Otherwise the loop has a seam.
+      const warmup = Math.min(count, Math.ceil(fps * Math.max(1, trails * 4 + 0.2)))
       for (let i = -warmup; i < total; i++) {
         signal?.throwIfAborted()
         this.draw((((i + count) % count) / count) * loop, 1 / fps, backing)
@@ -500,12 +501,14 @@ export class AsciiEngine {
     }
   }
 
-  /** RGBA straight off the canvas, bottom row first. Only valid right after a draw. */
-  readPixels({ x, y, width, height }: PixelRect) {
-    const gl = this.renderer.getContext()
-    const out = new Uint8Array(width * height * 4)
-    gl.readPixels(x, y, width, height, gl.RGBA, gl.UNSIGNED_BYTE, out)
-    return out
+  /** The characters as they're drawn, for exports that print the frames themselves. */
+  get sheet() {
+    const { cellWidth, cellHeight, columns, atlas } = this.atlas!
+    const canvas = atlas.image as HTMLCanvasElement
+    const { width, height } = canvas
+    const { data } = canvas.getContext('2d')!.getImageData(0, 0, width, height)
+    const ink = Uint8Array.from({ length: width * height }, (_, i) => data[i * 4 + 3])
+    return { ink, width, columns, cellWidth, cellHeight }
   }
 
   /** `release` hands the graphics memory back at once. Browsers only allow about 16 users of it per page. */

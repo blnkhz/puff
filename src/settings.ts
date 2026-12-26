@@ -164,6 +164,8 @@ export interface Settings {
   /** Loops in one video */
   repeats: number
   gifScale: '1' | '2'
+  /** Crisp uses only the colors that were picked, with no shades in between */
+  gifEdges: 'smooth' | 'crisp'
   embedReact: 'follow' | 'drag' | 'none'
   embedIntro: boolean
   terminalFormat: 'shell' | 'node' | 'cast' | 'frame'
@@ -303,6 +305,7 @@ export const DEFAULTS: Settings = {
   guide: 'off',
   repeats: 1,
   gifScale: '1',
+  gifEdges: 'smooth',
   embedReact: 'follow',
   embedIntro: true,
   terminalFormat: 'shell',
@@ -407,6 +410,7 @@ const CHOICES = {
   format: ['window', 'story', 'portrait', 'square', 'wide'],
   guide: ['off', 'tiktok', 'reels', 'stories'],
   gifScale: ['1', '2'],
+  gifEdges: ['smooth', 'crisp'],
   puff: ['off', 'deflate', 'pop'],
   embedReact: ['follow', 'drag', 'none'],
   terminalFormat: ['shell', 'node', 'cast', 'frame'],
@@ -462,6 +466,7 @@ export const TOOL_KEYS = [
   'guide',
   'repeats',
   'gifScale',
+  'gifEdges',
   'embedReact',
   'embedIntro',
   'terminalFormat',

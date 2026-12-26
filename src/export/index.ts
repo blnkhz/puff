@@ -110,7 +110,8 @@ export const saveGif = () =>
     const s = getSettings()
     const { blob, width, height } = await makeGif(engine, s, control)
     save(blob, `${baseName()}.gif`)
-    const tip = blob.size > 8e6 ? ' For a smaller file, lower the frame rate or shorten the loop.' : ''
+    const crisper = s.exportBackground && s.gifEdges === 'smooth' ? 'set GIF edges to Crisp, ' : ''
+    const tip = blob.size > 8e6 ? ` For a smaller file, ${crisper}lower the frame rate or shorten the loop.` : ''
     const kind = s.exportBackground ? 'GIF' : 'transparent GIF'
     return `Saved ${kind}, ${width} × ${height}, ${size(blob.size)}.${s.exportBackground ? '' : ` ${SEE_THROUGH}`}${tip}`
   })
