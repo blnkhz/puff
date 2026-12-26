@@ -1,0 +1,119 @@
+# puff
+
+Turns text, an SVG or a 3D model into animated ASCII. Text and SVGs are inflated into balloons first.
+
+```sh
+npm install
+npm run dev
+```
+
+Needs a browser with WebGL 2. Video export also needs WebCodecs (Chrome, Edge, recent Safari).
+
+## What goes in
+
+- **Text** in any bundled, system or uploaded font. Several lines and emoji work.
+- **SVG** files, pasted SVG code, or PNG/JPG/WebP images.
+- **3D models** as GLB, glTF, OBJ, STL, PLY or FBX, including skinned animation, Draco and Meshopt.
+  Pick a `.gltf` together with its `.bin` and textures.
+
+Files can also be dropped anywhere on the page, and SVG code or images pasted.
+
+## Controls
+
+| On the artwork | |
+| --- | --- |
+| Drag | Orbit |
+| Shift-drag or right-drag | Move |
+| Scroll or pinch | Zoom |
+| Double-click | Recentre |
+| Space | Play or pause |
+
+**Colour by: Full colour** shows the artwork's own colours. Text gets a new colour for each letter, and artwork with
+no colour at all, such as an STL file or a black icon, gets stripes. Those colours are in `src/paints.ts`.
+
+Undo and redo are in the panel, or Cmd/Ctrl+Z and Shift+Cmd/Ctrl+Z. **Surprise me** restyles whatever is on
+stage and leaves your words or picture alone.
+
+Double-click any slider to reset it. Hover a control for a hint. Settings are kept between visits; uploaded
+models, images and fonts are not.
+
+## Puffing up
+
+**Puff up** in the Motion section makes inflating part of the loop: *In and out* goes flat again at the end, *Pop*
+bursts. Text and SVGs start flat; 3D models can't be flattened, so they grow from nothing. Breaths, bounce and
+crinkle are under Fine-tune.
+
+## What comes out
+
+| | |
+| --- | --- |
+| GIF | Up to 25 frames a second, at 1× or 2× the size on screen |
+| Animated HTML | One self-contained page of real text |
+| Image | PNG of the current frame |
+| Video | MP4, always with a background |
+| Text | A `.txt` file or the clipboard |
+| Live embed | A script or an `<iframe>` that runs puff on another site |
+| Terminal | A shell script, a Node module, an asciinema recording or one coloured frame |
+
+Turn **Background** off in the Export menu to get a transparent GIF, PNG or HTML page. The background colour and
+background character are left out, and GIF and PNG are trimmed to the artwork, so the file can go straight onto
+a site. GIF has no partial transparency, so its characters get hard edges; PNG and HTML stay smooth.
+
+Every motion setting completes a whole number of cycles per loop, so GIF, video and HTML repeat without a jump.
+
+## Embedding
+
+**Live embed** in the Export menu has two ways to put a piece on a site:
+
+- **Your site** downloads `name.puff.js`, one file with the player, fonts and artwork in it, uploads included. It
+  defines an element, so the page only needs:
+
+  ```html
+  <script type="module" src="name.puff.js"></script>
+  <puff-name></puff-name>
+  ```
+
+  Size it with CSS. `text="Other words"` changes what a text piece says, `element.replay()` puffs it up again, and
+  anything between the tags shows if WebGL isn't available. The file can be imported during server rendering.
+- **puff** gives an `<iframe>` that loads `embed.html` from wherever puff is published. It carries the same things a
+  shared link does, so not uploaded models, images or fonts.
+
+Embeds rest while they're out of view and hold still for people who prefer reduced motion. Each `.puff.js` file has
+its own copy of the player (about 170 KB compressed, 330 KB with an uploaded 3D model).
+
+## Terminal
+
+The artwork is drawn again at terminal proportions, at up to 15 frames a second. `bash name.sh` and
+`node name.mjs` play until Ctrl+C, or a number of times with `node name.mjs 3`. In your own tool:
+
+```js
+import { play, still } from './name.mjs'
+await play({ times: 1 }) // false if it isn't a terminal or doesn't fit
+console.log(still())
+```
+
+## Sharing
+
+**Copy link** puts every setting in the address, for example `#v=1&text=hello&noise=0.4`, so a link can also be
+written by hand. Pasted SVGs travel along if they're small enough. Uploaded models, images and fonts can't, and
+the app says so. Opening a link doesn't touch your saved settings until you change something.
+
+`src/baseline.v1.json` is what links are measured against. Leave it alone when changing defaults, or links that
+are already out there will change too. The same goes for the character set names in `src/looks.ts`.
+
+## How it works
+
+1. **Inflate** (`src/source`). Text and SVG are drawn to a canvas, so anything the browser can draw will work.
+   A worker solves a Poisson equation over the shape with the outline held at zero. The square root of the
+   result is the balloon's height: a disc gives an exact hemisphere.
+2. **Shade** (`src/engine/material.ts`). three.js renders the scene at 4×6 samples per character, writing lit
+   colour, normals with depth, and unlit colour in a single draw.
+3. **Pick characters** (`CELL_FRAG` in `src/engine/shaders.ts`). A pass with one pixel per character compares
+   six regions of each cell with the measured ink of every glyph and keeps the closest.
+4. **Print** (`PRINT_FRAG`). Glyphs are copied from an atlas pixel for pixel. Text and HTML exports read the
+   output of step 3, so they always match the screen.
+
+`src/embed` is the player for other sites. `vite.config.ts` packs it into `embed/puff.js`, which the Live embed
+dialog adds a piece's settings and files to.
+
+`src/settings.ts` holds every setting and its default, and `src/store.ts` the live values and undo. Looks, character sets and palettes are in `src/looks.ts`.

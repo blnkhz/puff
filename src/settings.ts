@@ -1,0 +1,361 @@
+export interface Settings {
+  source: 'text' | 'svg' | 'model'
+
+  // Text
+  text: string
+  textFont: string
+  textSpacing: number
+  textLeading: number
+  textAlign: 'left' | 'center' | 'right'
+
+  // SVG
+  svgSample: string
+  svgMask: 'alpha' | 'dark' | 'light'
+
+  // Inflating (text + SVG)
+  inflate: number
+  depth: number
+  spread: number
+  profile: number
+  grow: number
+  soften: number
+  seams: number
+  noise: number
+  noiseSize: number
+  quality: 'draft' | 'normal' | 'fine'
+
+  // Model
+  modelSample: string
+  clip: number
+  clipSpeed: number
+  rotX: number
+  rotY: number
+  rotZ: number
+  faceted: boolean
+
+  // Motion
+  motion: 'spin' | 'swing' | 'tumble' | 'still'
+  loop: number
+  turns: number
+  reverse: boolean
+  swingAngle: number
+  bob: number
+  breathe: number
+  twist: number
+  wave: number
+  waveCount: number
+  lightOrbit: boolean
+  fps: number
+  /** Inflating as part of the loop: down again at the end, or a bang */
+  puff: 'off' | 'deflate' | 'pop'
+  puffTime: number
+  puffBounce: number
+  puffBreaths: number
+  puffCrinkle: number
+
+  // Camera
+  camAz: number
+  camEl: number
+  camRoll: number
+  zoom: number
+  panX: number
+  panY: number
+  fov: number
+
+  // Light
+  lightAz: number
+  lightEl: number
+  key: number
+  ambient: number
+  rim: number
+  gloss: number
+  lightLocked: boolean
+
+  // Tone
+  brightness: number
+  contrast: number
+  gamma: number
+  floor: number
+  levels: number
+  dither: number
+  depthFade: number
+  textureMix: number
+  invert: boolean
+
+  // Characters
+  charset: string
+  sortByInk: boolean
+  match: 'shape' | 'tone'
+  sharpness: number
+  steady: number
+  shimmer: number
+  outline: 'off' | 'over' | 'only'
+  outlineThreshold: number
+  edgeChars: string
+  backdrop: string
+
+  // Type
+  font: string
+  fontWeight: number
+  fontSize: number
+  letterSpacing: number
+  lineHeight: number
+
+  // Colour
+  ink: string
+  paper: string
+  colorMode: 'solid' | 'tone' | 'vertical' | 'source' | 'iridescent'
+  ink2: string
+  saturation: number
+  shadowFade: number
+  trails: number
+
+  // Export
+  exportBackground: boolean
+  gifScale: '1' | '2'
+  embedReact: 'follow' | 'drag' | 'none'
+  embedIntro: boolean
+  terminalFormat: 'shell' | 'node' | 'cast' | 'frame'
+  terminalCols: number
+  terminalColors: 'full' | '256' | 'none'
+}
+
+export const DEFAULTS: Settings = {
+  source: 'text',
+
+  text: 'puff',
+  textFont: 'Bagel Fat One',
+  textSpacing: 0,
+  textLeading: 0.9,
+  textAlign: 'center',
+
+  svgSample: 'smiley',
+  svgMask: 'alpha',
+
+  inflate: 1,
+  depth: 0.12,
+  spread: 1,
+  profile: 0.5,
+  grow: 0,
+  soften: 0.1,
+  seams: 0.65,
+  noise: 0,
+  noiseSize: 0.5,
+  quality: 'normal',
+
+  modelSample: 'donut',
+  clip: 0,
+  clipSpeed: 1,
+  rotX: 0,
+  rotY: 0,
+  rotZ: 0,
+  faceted: false,
+
+  motion: 'swing',
+  loop: 6,
+  turns: 1,
+  reverse: false,
+  swingAngle: 38,
+  bob: 0,
+  breathe: 0,
+  twist: 0,
+  wave: 0,
+  waveCount: 1,
+  lightOrbit: false,
+  fps: 30,
+  puff: 'off',
+  puffTime: 1.4,
+  puffBounce: 0.5,
+  puffBreaths: 1,
+  puffCrinkle: 0.35,
+
+  camAz: 0,
+  camEl: 8,
+  camRoll: 0,
+  zoom: 1,
+  panX: 0,
+  panY: 0,
+  fov: 32,
+
+  lightAz: -35,
+  lightEl: 48,
+  key: 1.1,
+  ambient: 0.17,
+  rim: 0.15,
+  gloss: 0.35,
+  lightLocked: true,
+
+  brightness: 1,
+  contrast: 1.25,
+  gamma: 1,
+  floor: 0.06,
+  levels: 0,
+  dither: 0,
+  depthFade: 0,
+  textureMix: 0.75,
+  invert: false,
+
+  charset: ' .:-=+*#%@',
+  sortByInk: true,
+  match: 'shape',
+  sharpness: 1.6,
+  steady: 0.15,
+  shimmer: 0,
+  outline: 'off',
+  outlineThreshold: 0.45,
+  edgeChars: '|/-\\',
+  backdrop: '',
+
+  font: 'JetBrains Mono',
+  fontWeight: 700,
+  fontSize: 11,
+  letterSpacing: 1,
+  lineHeight: 1,
+
+  ink: '#ffc2dd',
+  paper: '#2417b8',
+  colorMode: 'solid',
+  ink2: '#7d8bff',
+  saturation: 1,
+  shadowFade: 0,
+  trails: 0,
+
+  exportBackground: true,
+  gifScale: '1',
+  embedReact: 'follow',
+  embedIntro: true,
+  terminalFormat: 'shell',
+  terminalCols: 80,
+  terminalColors: 'full',
+}
+
+type NumberKey = { [K in keyof Settings]: Settings[K] extends number ? K : never }[keyof Settings]
+
+/** Smallest value, largest value and step for every number. Sliders and shared links both use these. */
+export const RANGES: Partial<Record<NumberKey, [min: number, max: number, step: number]>> = {
+  textSpacing: [-0.3, 0.8, 0.01],
+  textLeading: [0.5, 2, 0.01],
+  clip: [-1, 999, 1],
+  clipSpeed: [0.1, 4, 0.01],
+  rotX: [-180, 180, 1],
+  rotY: [-180, 180, 1],
+  rotZ: [-180, 180, 1],
+  inflate: [0, 2, 0.01],
+  depth: [0, 2, 0.01],
+  spread: [0, 1, 0.01],
+  noise: [0, 1, 0.01],
+  noiseSize: [0, 1, 0.01],
+  profile: [0.15, 1.5, 0.01],
+  grow: [-0.15, 0.3, 0.005],
+  soften: [0, 1, 0.01],
+  seams: [0, 1, 0.01],
+  loop: [1, 20, 0.5],
+  swingAngle: [0, 90, 1],
+  turns: [1, 6, 1],
+  fps: [2, 60, 1],
+  wave: [0, 1, 0.01],
+  waveCount: [0.25, 5, 0.05],
+  twist: [0, 180, 1],
+  breathe: [0, 1, 0.01],
+  bob: [0, 1, 0.01],
+  puffTime: [0.2, 6, 0.1],
+  puffBounce: [0, 1, 0.01],
+  puffBreaths: [1, 6, 1],
+  puffCrinkle: [0, 1, 0.01],
+  camAz: [-180, 180, 1],
+  camEl: [-89, 89, 1],
+  zoom: [0.2, 6, 0.01],
+  fov: [5, 110, 1],
+  camRoll: [-180, 180, 1],
+  panX: [-1.5, 1.5, 0.01],
+  panY: [-1.5, 1.5, 0.01],
+  lightAz: [-180, 180, 1],
+  lightEl: [-90, 90, 1],
+  key: [0, 3, 0.01],
+  ambient: [0, 1, 0.01],
+  rim: [0, 1.5, 0.01],
+  gloss: [0, 1, 0.01],
+  contrast: [0, 4, 0.01],
+  brightness: [0, 3, 0.01],
+  gamma: [0.2, 3, 0.01],
+  floor: [0, 0.6, 0.01],
+  levels: [0, 12, 1],
+  dither: [0, 1, 0.01],
+  depthFade: [0, 1, 0.01],
+  textureMix: [0, 1, 0.01],
+  sharpness: [1, 6, 0.05],
+  steady: [0, 0.8, 0.01],
+  outlineThreshold: [0.05, 2, 0.01],
+  shimmer: [0, 1, 0.01],
+  fontSize: [3, 48, 0.5],
+  fontWeight: [100, 900, 100],
+  letterSpacing: [0.5, 2.5, 0.01],
+  lineHeight: [0.4, 2, 0.01],
+  saturation: [0, 2.5, 0.01],
+  shadowFade: [0, 1, 0.01],
+  trails: [0, 2, 0.01],
+  terminalCols: [20, 200, 1],
+}
+
+const CHOICES = {
+  source: ['text', 'svg', 'model'],
+  textAlign: ['left', 'center', 'right'],
+  svgMask: ['alpha', 'dark', 'light'],
+  quality: ['draft', 'normal', 'fine'],
+  motion: ['spin', 'swing', 'tumble', 'still'],
+  match: ['shape', 'tone'],
+  outline: ['off', 'over', 'only'],
+  colorMode: ['solid', 'tone', 'vertical', 'source', 'iridescent'],
+  gifScale: ['1', '2'],
+  puff: ['off', 'deflate', 'pop'],
+  embedReact: ['follow', 'drag', 'none'],
+  terminalFormat: ['shell', 'node', 'cast', 'frame'],
+  terminalColors: ['full', '256', 'none'],
+} satisfies { [K in keyof Settings]?: Settings[K][] }
+
+const MAX_LENGTH: Partial<Record<keyof Settings, number>> = {
+  text: 500,
+  charset: 400,
+  edgeChars: 8,
+  backdrop: 8,
+}
+
+/**
+ * Keeps only known settings with usable values. Saved settings and shared links both come
+ * through here, and a link can contain anything.
+ */
+export function sanitize(input: Record<string, unknown>): Partial<Settings> {
+  const out: Record<string, unknown> = {}
+  for (const [k, fallback] of Object.entries(DEFAULTS)) {
+    const key = k as keyof Settings
+    const v = Object.hasOwn(input, k) ? input[k] : undefined
+    if (typeof v !== typeof fallback) continue
+    if (typeof v === 'number') {
+      if (!Number.isFinite(v)) continue
+      const [min, max] = RANGES[key as NumberKey] ?? [-1000, 1000]
+      out[k] = Math.min(max, Math.max(min, v))
+    } else if (typeof v === 'string') {
+      if (typeof fallback === 'string' && fallback.startsWith('#')) {
+        if (/^#[0-9a-f]{6}$/i.test(v)) out[k] = v.toLowerCase()
+      } else if (k in CHOICES) {
+        if ((CHOICES[k as keyof typeof CHOICES] as string[]).includes(v)) out[k] = v
+      } else {
+        out[k] = v.slice(0, MAX_LENGTH[key] ?? 80)
+      }
+    } else {
+      out[k] = v
+    }
+  }
+  return out
+}
+
+/** How the next export is made, not part of the artwork, so undo and links leave these alone. */
+export const EXPORT_KEYS = [
+  'exportBackground',
+  'gifScale',
+  'embedReact',
+  'embedIntro',
+  'terminalFormat',
+  'terminalCols',
+  'terminalColors',
+] as const satisfies (keyof Settings)[]

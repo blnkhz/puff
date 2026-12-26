@@ -1,0 +1,43 @@
+{
+  "name": "puff",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "lint": "oxlint",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@fontsource-variable/familjen-grotesk": "^6.0.0",
+    "@fontsource-variable/martian-mono": "^6.0.0",
+    "@fontsource/bagel-fat-one": "^6.0.0",
+    "@fontsource/climate-crisis": "^6.0.0",
+    "@fontsource/courier-prime": "^6.0.0",
+    "@fontsource/dela-gothic-one": "^6.0.0",
+    "@fontsource/ibm-plex-mono": "^6.0.0",
+    "@fontsource/jetbrains-mono": "^6.0.0",
+    "@fontsource/modak": "^6.0.0",
+    "@fontsource/pacifico": "^6.0.0",
+    "@fontsource/rubik": "^6.0.0",
+    "@fontsource/shrikhand": "^6.0.0",
+    "@fontsource/space-mono": "^6.0.0",
+    "@fontsource/vt323": "^6.0.0",
+    "gifenc": "^1.0.3",
+    "mediabunny": "^1.66.8",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.188.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "oxlint": "^1.98.0",
+    "typescript": "~7.1.2",
+    "vite": "^8.4.5"
+  }
+}
