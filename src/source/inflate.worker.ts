@@ -27,7 +27,7 @@ self.onmessage = (e: MessageEvent<InflateRequest>) => {
               shape.p.buffer,
               shape.grad.buffer,
               shape.rgb.buffer,
-              ...(shape.letters ? [shape.letters.buffer] : []),
+              ...(shape.letter ? [shape.letter.buffer] : []),
               shape.tris.buffer,
               shape.rim.buffer,
             ],

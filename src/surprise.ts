@@ -1,6 +1,7 @@
 import { CHARSETS } from './looks'
 import { DEFAULTS, EXPORT_KEYS, RANGES, type Settings } from './settings'
 import { TEXT_FONTS } from './fonts'
+import { PAINT_SETS } from './paints'
 
 /** Ink, paper, second colour. Each pair is readable on its own. */
 const COLORS: [ink: string, paper: string, ink2: string][] = [
@@ -64,7 +65,7 @@ const FACES = ['JetBrains Mono', 'Martian Mono', 'IBM Plex Mono', 'Space Mono', 
 /** What a surprise never touches: the words, the picture and how they were set up. */
 const KEEP = [
   'source', 'text', 'textSpacing', 'textLeading', 'textAlign', 'svgSample', 'svgMask', 'quality',
-  'modelSample', 'clip', 'clipSpeed', 'rotX', 'rotY', 'rotZ', ...EXPORT_KEYS,
+  'modelSample', 'clip', 'clipSpeed', 'rotX', 'rotY', 'rotZ', 'paints', ...EXPORT_KEYS,
 ] as const satisfies (keyof Settings)[]
 
 /** A random style for whatever is on stage. Ranges are narrower than the sliders allow, to stay readable. */
@@ -83,6 +84,8 @@ export function surprise(now: Settings): Settings {
     iridescent: brightness(paper) < 40 ? 2.5 : 0,
     source: onLight ? 0 : 2.5,
   })
+
+  if (s.colorMode === 'source') s.paints = pick(PAINT_SETS).paints
 
   // Characters
   const print = pick(PRINTS.filter((p) => CHARSETS.find((c) => c.label === p.set)!.chars !== now.charset))
@@ -153,6 +156,13 @@ export function surprise(now: Settings): Settings {
     s.puff = pick(['deflate', 'pop'])
     s.puffBreaths = pick([1, 1, 3])
   }
+  if (s.source === 'text' && chance(0.18)) {
+    s.letterwise = true
+    s.letterBob = between('letterBob', 0.2, 0.9)
+    s.stagger = between('stagger', 0.3, 0.8)
+    if (s.puff === 'off' && chance(0.6)) s.puff = 'deflate'
+  }
+  s.squish = between('squish', 0.5, 1)
   if (s.motion !== 'still' && chance(0.12)) s.trails = between('trails', 0.2, 0.8)
 
   // Camera

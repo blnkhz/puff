@@ -9,7 +9,7 @@ import { InflateClient } from './source/inflateClient'
 import type { Raster } from './source/inflate'
 import { isModelFile } from './source/loadModel'
 import { MODEL_SAMPLES, SVG_SAMPLES } from './source/samples'
-import { InflatedSubject } from './source/subject'
+import { InflatedSubject, type Subject } from './source/subject'
 
 export interface Upload {
   /** What svgSample or modelSample is set to while this one is on stage */
@@ -29,6 +29,8 @@ export interface StudioState {
   svgs: Upload[]
   models: Upload[]
   clips: { name: string; duration: number }[]
+  /** Whether what's on stage takes its colours from the palette */
+  paintable: boolean
   cols: number
   rows: number
   fps: number
@@ -74,6 +76,7 @@ export class Studio {
     svgs: [],
     models: [],
     clips: [],
+    paintable: true,
     cols: 0,
     rows: 0,
     fps: 0,
@@ -332,7 +335,8 @@ export class Studio {
   private keyFor(s: Settings) {
     if (s.source === 'model') return `model:${s.modelSample}`
     const mask = s.source === 'svg' ? s.svgMask : 'alpha'
-    return `${s.source}:${this.rasterKey(s)}:${[mask, s.grow, s.soften, s.spread, s.seams]}`
+    const split = s.source === 'text' && s.letterwise
+    return `${s.source}:${this.rasterKey(s)}:${[mask, s.grow, s.soften, s.spread, s.seams, split]}`
   }
 
   /** Uploaded artwork for whatever is on stage. Empty for text and samples. */
@@ -357,6 +361,7 @@ export class Studio {
     this.flat = shape && new InflatedSubject(shape, getSettings(), this.engine.materials)
     this.engine.setSubject(this.flat)
     if (this.state.clips.length) this.set({ clips: [] })
+    if (this.flat) this.setPaintable(this.flat)
     if (!shape && (s.source === 'svg' || s.text.trim())) {
       throw new Error(
         s.source === 'svg'
@@ -364,6 +369,11 @@ export class Studio {
           : 'Nothing left to inflate. Try less thinning, or a font that has these characters.',
       )
     }
+  }
+
+  private setPaintable({ plain, letters }: Subject) {
+    const paintable = plain || !!letters?.list.some((l) => l.paint >= 0)
+    if (paintable !== this.state.paintable) this.set({ paintable })
   }
 
   private async showModel(s: Settings, token: number) {
@@ -376,6 +386,7 @@ export class Studio {
     this.flat = null
     this.engine.setSubject(subject)
     this.set({ clips: subject.clips })
+    this.setPaintable(subject)
   }
 }
 

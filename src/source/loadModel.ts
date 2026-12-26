@@ -201,6 +201,7 @@ export function toSubject(
     kind: 'solid',
     mono: false,
     plain: isPlain([...made]),
+    letters: null,
     clips: clips.map((c, i) => ({ name: c.name || `Clip ${i + 1}`, duration: c.duration })),
     mixer,
     setClip(index, time) {

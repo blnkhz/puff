@@ -12,6 +12,7 @@ import {
   ColorField,
   FileButton,
   More,
+  PaletteField,
   Section,
   Segmented,
   Select,
@@ -326,11 +327,13 @@ function Inflate() {
 function Motion() {
   const motion = useSetting('motion')
   const puff = useSetting('puff')
-  const solid = useSetting('source') === 'model'
+  const source = useSetting('source')
+  const letterwise = useSetting('letterwise') && source === 'text'
+  const solid = source === 'model'
   return (
     <Section
       title="Motion"
-      keys={['motion', 'loop', 'turns', 'reverse', 'swingAngle', 'bob', 'breathe', 'twist', 'wave', 'waveCount', 'lightOrbit', 'fps', 'puff', 'puffTime', 'puffBounce', 'puffBreaths', 'puffCrinkle']}
+      keys={['motion', 'loop', 'turns', 'reverse', 'swingAngle', 'bob', 'breathe', 'twist', 'wave', 'waveCount', 'lightOrbit', 'fps', 'puff', 'puffTime', 'puffBounce', 'puffBreaths', 'puffCrinkle', 'letterwise', 'stagger', 'letterBob', 'squish']}
     >
       <Segmented
         k="motion"
@@ -357,6 +360,19 @@ function Motion() {
         ]}
       />
       {puff !== 'off' && <Slider k="puffTime" label="Puff time" unit="s" hint="At most just under half the loop" />}
+      {source === 'text' && (
+        <Toggle
+          k="letterwise"
+          label="Letter by letter"
+          hint="Every letter becomes a balloon of its own"
+          also={puff === 'off' ? { puff: 'deflate' } : undefined}
+        />
+      )}
+      {letterwise && puff !== 'off' && (
+        <Slider k="stagger" label="Take turns" hint="0 puffs up all letters together, 1 starts the last one half a loop after the first" />
+      )}
+      {letterwise && <Slider k="letterBob" label="Letter bob" hint="Lets every letter float about on its own" />}
+      <Slider k="squish" label="Squish" hint="How far it dents when you press the artwork. 0 turns that off." />
       <More>
         {puff !== 'off' && (
           <>
@@ -569,8 +585,9 @@ function Colour() {
   const mode = useSetting('colorMode')
   const ink = useSetting('ink')
   const paper = useSetting('paper')
+  const paintable = useStudio('paintable')
   return (
-    <Section title="Colour" keys={['ink', 'paper', 'colorMode', 'ink2', 'saturation', 'shadowFade', 'trails']}>
+    <Section title="Colour" keys={['ink', 'paper', 'colorMode', 'ink2', 'paints', 'saturation', 'shadowFade', 'trails']}>
       <ColorField k="ink" label="Characters" />
       <ColorField k="paper" label="Background" />
       <div className="palettes">
@@ -600,6 +617,8 @@ function Colour() {
       {(mode === 'tone' || mode === 'vertical') && (
         <ColorField k="ink2" label={mode === 'tone' ? 'Shadows' : 'Bottom'} />
       )}
+      {mode === 'source' && paintable && <PaletteField />}
+      {mode === 'source' && !paintable && <p className="note">This artwork has colours of its own, so there&rsquo;s no palette to pick.</p>}
       {(mode === 'source' || mode === 'iridescent') && <Slider k="saturation" label="Saturation" />}
       <More>
         <Slider k="shadowFade" label="Fade shadows" hint="Makes sparse characters more see-through" />

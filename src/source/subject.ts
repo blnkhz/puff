@@ -1,14 +1,31 @@
 import {
   BufferAttribute,
   BufferGeometry,
+  DataTexture,
+  FloatType,
   Group,
   Mesh,
+  RGBAFormat,
   Vector3,
   type AnimationMixer,
   type Object3D,
 } from 'three'
 import type { ShadeMaterials } from '../engine/material'
 import type { InflatedShape } from './inflate'
+
+/** The letters of a text. The engine writes how each one is posed into the texture. */
+export interface Letters {
+  /** Middle of each one, its size, and which colour of the palette it gets. -1 keeps its own. */
+  list: { x: number; y: number; size: number; paint: number }[]
+  /** A typical size */
+  size: number
+  /** Each is a balloon of its own, so they can move apart */
+  apart: boolean
+  pose: DataTexture
+}
+
+/** Rows of the pose texture. The shader reads them in this order. */
+export const POSE_ROWS = 4
 
 /** Something the engine can put on stage, already centred and scaled to about ±1. */
 export interface Subject {
@@ -20,8 +37,7 @@ export interface Subject {
   mono: boolean
   /** Artwork without any colour, such as an STL file or a black icon */
   plain: boolean
-  /** Text only: gives each letter its own colour, or takes them away again */
-  colorLetters?(on: boolean): void
+  letters: Letters | null
   clips: { name: string; duration: number }[]
   setClip?(index: number, time: number): void
   mixer?: AnimationMixer
@@ -29,6 +45,7 @@ export interface Subject {
 }
 
 export interface InflateParams {
+  letterwise: boolean
   inflate: number
   depth: number
   profile: number
@@ -41,19 +58,18 @@ export class InflatedSubject implements Subject {
   readonly kind = 'flat'
   readonly mono: boolean
   readonly plain: boolean
+  readonly letters: Letters | null = null
   readonly clips = []
   private geometry = new BufferGeometry()
   private position: BufferAttribute
   private normal: BufferAttribute
-  private color: BufferAttribute
-  private lettersOn = false
   private shape: InflatedShape
 
   constructor(shape: InflatedShape, params: InflateParams, materials: ShadeMaterials) {
     this.shape = shape
     this.mono = shape.mono
     // Text is coloured by letter instead.
-    this.plain = shape.plain && !shape.letters
+    this.plain = shape.plain && !shape.letter
     const n = shape.p.length
     const rimCount = n - shape.rimStart
     // Front, back, then two copies of the outline for the side wall.
@@ -61,8 +77,16 @@ export class InflatedSubject implements Subject {
     this.position = new BufferAttribute(new Float32Array(total * 3), 3)
     this.normal = new BufferAttribute(new Float32Array(total * 3), 3)
 
-    this.color = new BufferAttribute(new Float32Array(total * 3), 3)
-    this.paint(shape.rgb)
+    /** Copies one value per vertex to the front, the back and both edges of the wall. */
+    const spread = (from: Float32Array, size: number) => {
+      const out = new Float32Array(total * size)
+      const rim = from.subarray(shape.rimStart * size)
+      out.set(from, 0)
+      out.set(from, n * size)
+      out.set(rim, 2 * n * size)
+      out.set(rim, (2 * n + rimCount) * size)
+      return new BufferAttribute(out, size)
+    }
 
     const { tris, rim } = shape
     const index = new Uint32Array(tris.length * 2 + rim.length * 3)
@@ -89,7 +113,11 @@ export class InflatedSubject implements Subject {
     this.geometry.setIndex(new BufferAttribute(index, 1))
     this.geometry.setAttribute('position', this.position)
     this.geometry.setAttribute('normal', this.normal)
-    this.geometry.setAttribute('color', this.color)
+    this.geometry.setAttribute('color', spread(shape.rgb, 3))
+    if (shape.letter) {
+      this.geometry.setAttribute('letter', spread(shape.letter, 1))
+      this.letters = this.placeLetters(params.letterwise)
+    }
     this.update(params)
 
     const mesh = new Mesh(this.geometry, materials.puffed)
@@ -97,23 +125,25 @@ export class InflatedSubject implements Subject {
     this.root.add(mesh)
   }
 
-  private paint(rgb: Float32Array) {
-    const n = this.shape.p.length
-    const { rimStart } = this.shape
-    const rim = rgb.subarray(rimStart * 3)
-    const color = this.color.array as Float32Array
-    color.set(rgb, 0)
-    color.set(rgb, n * 3)
-    color.set(rim, 2 * n * 3)
-    color.set(rim, (3 * n - rimStart) * 3)
-    this.color.needsUpdate = true
-  }
-
-  colorLetters(on: boolean) {
-    const { rgb, letters } = this.shape
-    if (!letters || on === this.lettersOn) return
-    this.lettersOn = on
-    this.paint(on ? letters : rgb)
+  private placeLetters(apart: boolean): Letters {
+    const { letters, contentWidth, contentHeight } = this.shape
+    const unit = 2 / Math.max(contentWidth, contentHeight)
+    let paint = 0
+    const list = letters.map((l) => ({
+      x: l.x * unit,
+      y: l.y * unit,
+      size: l.size * unit,
+      paint: l.own ? -1 : paint++,
+    }))
+    const sizes = list.map((l) => l.size).sort((a, b) => a - b)
+    const pose = new DataTexture(
+      new Float32Array(list.length * POSE_ROWS * 4),
+      list.length,
+      POSE_ROWS,
+      RGBAFormat,
+      FloatType,
+    )
+    return { list, size: sizes[sizes.length >> 1], apart, pose }
   }
 
   update({ inflate, depth, profile }: InflateParams) {
@@ -176,6 +206,7 @@ export class InflatedSubject implements Subject {
   }
 
   dispose() {
+    this.letters?.pose.dispose()
     this.geometry.dispose()
   }
 }

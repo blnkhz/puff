@@ -1,4 +1,5 @@
 import { AsciiEngine } from '../engine/AsciiEngine'
+import { SLOP, type Poke } from '../engine/poke'
 import { stillPhase } from '../engine/puff'
 import type { Settings } from '../settings'
 import { inflateOptions, makeModel, makeRaster, type Assets } from '../source/build'
@@ -136,6 +137,29 @@ export class Player {
   private listen() {
     const { react } = this.piece
     const options = { signal: this.cleanup.signal, passive: true }
+    let poke: Poke | null = null
+    let from = { x: 0, y: 0 }
+    const letGo = () => {
+      if (poke) poke.held = false
+      poke = null
+    }
+    if (react !== 'none') {
+      this.host.addEventListener(
+        'pointerdown',
+        (e) => {
+          letGo()
+          if (e.button) return
+          const box = this.host.getBoundingClientRect()
+          // The page may show it scaled.
+          const scale = this.host.clientWidth / (box.width || 1)
+          from = { x: e.clientX, y: e.clientY }
+          poke = this.engine.press((e.clientX - box.left) * scale, (e.clientY - box.top) * scale)
+        },
+        options,
+      )
+      window.addEventListener('pointerup', letGo, options)
+      window.addEventListener('pointercancel', letGo, options)
+    }
     if (react === 'follow') {
       window.addEventListener(
         'pointermove',
@@ -175,6 +199,12 @@ export class Player {
         'pointermove',
         (e) => {
           if (last?.id !== e.pointerId) return
+          if (poke) {
+            if (Math.hypot(e.clientX - from.x, e.clientY - from.y) < SLOP) return
+            letGo()
+            last = { id: last.id, x: e.clientX, y: e.clientY }
+            return
+          }
           const { az, el } = this.goal
           const next = el + (e.clientY - last.y) * 0.4
           const { camEl } = this.piece.settings

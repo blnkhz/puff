@@ -1,3 +1,5 @@
+import { PAINT_SETS, readPaints } from './paints'
+
 export interface Settings {
   source: 'text' | 'svg' | 'model'
 
@@ -52,6 +54,13 @@ export interface Settings {
   puffBounce: number
   puffBreaths: number
   puffCrinkle: number
+  /** Text only: every letter is a balloon of its own */
+  letterwise: boolean
+  /** How far apart the first and last letter puff up, 1 being half the loop */
+  stagger: number
+  letterBob: number
+  /** How far it dents when pressed */
+  squish: number
 
   // Camera
   camAz: number
@@ -106,6 +115,8 @@ export interface Settings {
   paper: string
   colorMode: 'solid' | 'tone' | 'vertical' | 'source' | 'iridescent'
   ink2: string
+  /** Hex codes with dots between them. Colours for artwork that has none, see paints.ts. */
+  paints: string
   saturation: number
   shadowFade: number
   trails: number
@@ -168,6 +179,10 @@ export const DEFAULTS: Settings = {
   puffBounce: 0.5,
   puffBreaths: 1,
   puffCrinkle: 0.35,
+  letterwise: false,
+  stagger: 0.5,
+  letterBob: 0.35,
+  squish: 0.75,
 
   camAz: 0,
   camEl: 8,
@@ -216,6 +231,7 @@ export const DEFAULTS: Settings = {
   paper: '#2417b8',
   colorMode: 'solid',
   ink2: '#7d8bff',
+  paints: PAINT_SETS[0].paints,
   saturation: 1,
   shadowFade: 0,
   trails: 0,
@@ -262,6 +278,9 @@ export const RANGES: Partial<Record<NumberKey, [min: number, max: number, step: 
   puffBounce: [0, 1, 0.01],
   puffBreaths: [1, 6, 1],
   puffCrinkle: [0, 1, 0.01],
+  stagger: [0, 1, 0.01],
+  letterBob: [0, 1, 0.01],
+  squish: [0, 1, 0.01],
   camAz: [-180, 180, 1],
   camEl: [-89, 89, 1],
   zoom: [0.2, 6, 0.01],
@@ -337,6 +356,9 @@ export function sanitize(input: Record<string, unknown>): Partial<Settings> {
     } else if (typeof v === 'string') {
       if (typeof fallback === 'string' && fallback.startsWith('#')) {
         if (/^#[0-9a-f]{6}$/i.test(v)) out[k] = v.toLowerCase()
+      } else if (k === 'paints') {
+        const paints = readPaints(v)
+        if (paints) out[k] = paints
       } else if (k in CHOICES) {
         if ((CHOICES[k as keyof typeof CHOICES] as string[]).includes(v)) out[k] = v
       } else {

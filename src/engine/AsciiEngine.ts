@@ -13,6 +13,7 @@ import {
   NearestFilter,
   NoColorSpace,
   PerspectiveCamera,
+  Quaternion,
   RawShaderMaterial,
   Scene,
   Texture,
@@ -23,16 +24,24 @@ import {
   WebGLRenderTarget,
 } from 'three'
 import { fontStack } from '../fonts'
+import { paintList } from '../paints'
 import type { Settings } from '../settings'
-import type { Subject } from '../source/subject'
+import type { Letters, Subject } from '../source/subject'
 import { buildAtlas, type GlyphAtlas, type GlyphOptions } from './glyphs'
 import { ShadeMaterials } from './material'
-import { introAt, overshoot, puffAt } from './puff'
+import { Pokes, type Poke, type Spot } from './poke'
+import { introAt, letterPuffAt, overshoot, puffAt, type Puff } from './puff'
 import { CELL_FRAG, FULLSCREEN_VERT, PRINT_FRAG } from './shaders'
 
 const rad = MathUtils.degToRad
 const TAU = Math.PI * 2
+/** Emptying lets the outline out a little, as with a foil balloon. */
 const FLAT_SPREAD = 0.05
+const widthOf = (puff: Puff) => puff.size * (1 + FLAT_SPREAD * (1 - puff.air))
+
+/** Looking for artwork under the cursor: this many samples across, this many CSS pixels apart. */
+const PICK = 9
+const PICK_STEP = 3
 
 const COLOR_MODES = { solid: 0, tone: 1, vertical: 2, source: 3, iridescent: 4 } as const
 const OUTLINES = { off: 0, over: 1, only: 2 } as const
@@ -93,6 +102,8 @@ export class AsciiEngine {
   backing: Backing = 'screen'
   /** Seconds since it started to puff up, for doing that only once. Null follows the loop. */
   intro: number | null = null
+  /** Dents come back without wobbling */
+  calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
   private getSettings: () => Settings
   private container: HTMLElement
@@ -104,6 +115,8 @@ export class AsciiEngine {
   private stage = new Group()
   private orient = new Group()
   private subject: Subject | null = null
+  private pokes = new Pokes()
+  private pickTarget: WebGLRenderTarget | null = null
 
   private atlas: GlyphAtlas | null = null
   private atlasKey = ''
@@ -228,12 +241,80 @@ export class AsciiEngine {
     this.subject?.root.removeFromParent()
     this.subject?.dispose()
     this.subject = subject
+    this.pokes.list = []
     if (subject) this.orient.add(subject.root)
     this.invalidate()
   }
 
   invalidate() {
     this.dirty = true
+  }
+
+  /** Pushes a dent in at a point of the canvas, in CSS pixels. Null when there's nothing there. */
+  press(x: number, y: number): Poke | null {
+    if (!this.getSettings().squish) return null
+    const spot = this.pick(x, y)
+    return spot && this.pokes.press(spot)
+  }
+
+  /** What is on stage at a point of the canvas, or close by. */
+  pick(x: number, y: number): Spot | null {
+    if (!this.subject || !this.atlas || this.exporting) return null
+    // The camera and the subject are still where the last frame left them.
+    if (this.dirty) this.draw(this.time, 0, this.backing)
+    const { renderer, camera, grid, canvas } = this
+    const target = (this.pickTarget ??= new WebGLRenderTarget(PICK, PICK, {
+      count: 3,
+      type: UnsignedByteType,
+      minFilter: NearestFilter,
+      magFilter: NearestFilter,
+      colorSpace: NoColorSpace,
+    }))
+
+    // Enlarge the few pixels around the point to fill the target.
+    const ratio = canvas.width / Math.max(1, this.container.clientWidth)
+    const origin = this.printPass.uniforms.uOrigin.value as Vector2
+    const width = grid.x * this.atlas.cellWidth
+    const height = grid.y * this.atlas.cellHeight
+    const cx = ((x * ratio - origin.x) / width) * 2 - 1
+    const cy = ((canvas.height - y * ratio - origin.y) / height) * 2 - 1
+    const sx = width / (PICK * PICK_STEP * ratio)
+    const sy = height / (PICK * PICK_STEP * ratio)
+    const projection = camera.projectionMatrix.clone()
+    camera.projectionMatrix.premultiply(
+      new Matrix4().set(sx, 0, 0, -cx * sx, 0, sy, 0, -cy * sy, 0, 0, 1, 0, 0, 0, 0, 1),
+    )
+    const { uPick } = this.materials.uniforms
+    uPick.value = true
+    renderer.setRenderTarget(target)
+    renderer.clear()
+    renderer.render(this.scene, camera)
+    uPick.value = false
+    camera.projectionMatrix.copy(projection)
+
+    const [letters, places, ways] = [0, 1, 2].map((index) => {
+      const pixels = new Uint8Array(PICK * PICK * 4)
+      renderer.readRenderTargetPixels(target, 0, 0, PICK, PICK, pixels, undefined, index)
+      return pixels
+    })
+    renderer.setRenderTarget(null)
+    let best = -1
+    let nearest = Infinity
+    for (let i = 0; i < PICK * PICK; i++) {
+      const away = Math.hypot((i % PICK) - (PICK - 1) / 2, Math.floor(i / PICK) - (PICK - 1) / 2)
+      if (places[i * 4 + 3] && away < nearest) {
+        nearest = away
+        best = i * 4
+      }
+    }
+    if (best < 0) return null
+    const read = (from: Uint8Array) =>
+      new Vector3(from[best], from[best + 1], from[best + 2]).divideScalar(255).subScalar(0.5)
+    return {
+      at: read(places).divideScalar(0.4),
+      out: read(ways).normalize(),
+      letter: letters[best] + letters[best + 1] * 256,
+    }
   }
 
   get playing() {
@@ -291,6 +372,7 @@ export class AsciiEngine {
     const resumeAt = this.time
     this.exporting = true
     this.offScreen = offScreen
+    this.pokes.list = []
     try {
       // Run up to the start so trails from the end of the loop are already there.
       const warmup = Math.min(count, Math.ceil(fps * (trails > 0 ? trails * 4 + 0.2 : 0.2)))
@@ -367,6 +449,7 @@ export class AsciiEngine {
     this.materials.dispose()
     this.atlas?.dispose()
     this.gbuffer?.dispose()
+    this.pickTarget?.dispose()
     this.cells?.forEach((t) => t.dispose())
     this.quad.geometry.dispose()
     this.cellPass.dispose()
@@ -388,6 +471,11 @@ export class AsciiEngine {
     const dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : 0
     this.last = now
     if (this.time >= s.loop) this.time %= s.loop
+    const poking = this.pokes.list.length > 0
+    if (poking) {
+      this.pokes.step(dt, this.calm)
+      this.dirty = true
+    }
 
     if (this._playing) {
       this.time = (this.time + dt) % s.loop
@@ -397,7 +485,8 @@ export class AsciiEngine {
       if (step !== this.shownTick || this.dirty) {
         const steps = step === this.shownTick ? 0 : 1
         this.shownTick = step
-        this.draw(step / s.fps, steps / s.fps, this.backing)
+        // Dents move smoothly even when the rest is hand-cranked.
+        this.draw(step / s.fps, steps / s.fps || (poking ? dt : 0), this.backing)
         if (steps) this.frames++
       }
       this.onPhase?.(this.time / s.loop)
@@ -581,17 +670,27 @@ export class AsciiEngine {
     else if (s.motion === 'tumble') stage.rotation.set(turn, turn, 0)
     stage.position.set(0, Math.sin(a * 2) * s.bob * 0.25, 0)
     const breath = 1 + Math.sin(a * 2) * s.breathe * 0.6
+    const letters = subject?.letters ?? null
+    const apart = letters?.apart ?? false
     const puff = this.intro === null ? puffAt(s, time) : introAt(s, this.intro)
     if (subject?.kind === 'flat') {
-      stage.visible = puff.size > 0.01
-      // Filling up pulls the outline in a little, as it does with a foil balloon.
-      const width = Math.max(0.01, puff.size) * (1 + FLAT_SPREAD * (1 - puff.air))
-      stage.scale.set(width, width, Math.max(0.02, breath * puff.air) * Math.max(0.01, puff.size))
+      stage.visible = apart || puff.size > 0.01
+      const width = Math.max(0.01, widthOf(puff))
+      if (apart) stage.scale.set(1, 1, breath)
+      else stage.scale.set(width, width, Math.max(0.02, breath * puff.air) * Math.max(0.01, puff.size))
     } else {
       // Solid things can't go flat, so they grow from nothing instead.
       const size = puff.size * puff.air
       stage.visible = size > 0.01
       stage.scale.setScalar((1 + (breath - 1) * 0.4) * Math.max(0.01, size))
+    }
+
+    for (const { at, out, depth } of apart ? [] : this.pokes.list) {
+      // The whole thing gives way a little too, turning if it's hit off centre.
+      const turn = new Vector3().crossVectors(out, at)
+      const angle = turn.length() * 0.36 * depth * s.squish
+      if (angle) stage.quaternion.multiply(new Quaternion().setFromAxisAngle(turn.normalize(), angle))
+      stage.position.addScaledVector(out.clone().applyQuaternion(stage.quaternion), -0.12 * depth * s.squish)
     }
 
     const turned = subject?.kind === 'solid'
@@ -617,16 +716,73 @@ export class AsciiEngine {
     m.uWave.value.set(s.wave * 0.3, s.waveCount, a * 2 * dir)
     // From fine crumple at 0 to a few broad lumps at 1.
     m.uNoise.value.set(
-      subject?.kind === 'flat' ? s.noise + puff.crinkle * 0.6 : 0,
+      subject?.kind === 'flat' ? s.noise + (apart ? 0 : puff.crinkle * 0.6) : 0,
       14 * 0.1 ** (s.noise > 0 ? s.noiseSize : 0.3),
     )
     m.uBurst.value = puff.burst
+    m.uShards.value = apart ? MathUtils.clamp(3 / letters!.size, 3.4, 24) : 3.4
+    m.uLetterMode.value = letters ? (apart ? 2 : 1) : 0
+    m.tLetters.value = letters?.pose ?? null
+    if (letters) this.poseLetters(letters, s, phase, time)
+    this.posePokes(s)
+    const paints = paintList(s.paints)
+    paints.forEach((hex, i) => m.uPaints.value[i].set(hex))
+    m.uPaintCount.value = paints.length
     m.uTextureMix.value = subject?.mono ? 0 : s.textureMix
-    subject?.colorLetters?.(s.colorMode === 'source')
     m.uStripes.value = subject?.plain ?? false
     m.uRim.value = s.rim
     m.uGloss.value = s.gloss
     this.materials.setFlat(s.faceted)
+  }
+
+  /** Writes where every letter is and how full, for the shader to pick up. */
+  private poseLetters({ list, size, apart, pose }: Letters, s: Settings, phase: number, time: number) {
+    const data = pose.image.data as Float32Array
+    const row = list.length * 4
+    const sway = s.letterBob * size
+    list.forEach((l, i) => {
+      const at = i * 4
+      data.set([l.x, l.y, l.size, l.paint], at)
+      if (!apart) return
+      const puff = letterPuffAt(s, time, this.intro, list.length > 1 ? i / (list.length - 1) : 0)
+      const height = puff.size && Math.max(0.02, puff.air) * puff.size
+      data.set([widthOf(puff), height, puff.crinkle * 0.6, puff.burst], at + row)
+
+      // Everyone floats to their own beat, always a whole number of times per loop.
+      const beat = TAU * phase * (Math.max(1, Math.round(s.loop / 3)) + (i % 2)) + i * 2.4
+      const full = MathUtils.clamp(puff.air, 0, 1)
+      const move = new Vector3(Math.cos(beat) * 0.07, Math.sin(beat) * 0.2, Math.sin(beat + 1.3) * 0.22)
+      const lean = new Vector3(Math.cos(beat + 0.5) * 0.18, Math.sin(beat + 2) * 0.28, Math.cos(beat + 1) * 0.16)
+      move.multiplyScalar(sway * full)
+      lean.multiplyScalar(s.letterBob * full)
+      for (const p of this.pokes.list) {
+        if (p.letter !== i) continue
+        const hit = p.at.clone().sub(new Vector3(l.x, l.y, 0))
+        move.addScaledVector(p.out, -0.3 * size * p.depth * s.squish)
+        lean.addScaledVector(hit.crossVectors(p.out, hit), (1.1 * p.depth * s.squish) / l.size)
+      }
+      data.set([move.x, move.y, move.z, 0], at + row * 2)
+      data.set([lean.x, lean.y, lean.z, 0], at + row * 3)
+    })
+    pose.needsUpdate = true
+  }
+
+  private posePokes(s: Settings) {
+    const { uPokes, uPokeWays, uPokeSizes } = this.materials.uniforms
+    const { subject } = this
+    // About as wide as a fingertip on a balloon: relative to one letter, or to the whole thing.
+    const grain = subject?.letters?.size ?? Math.min(subject?.half.x ?? 1, subject?.half.y ?? 1)
+    const wide = MathUtils.clamp(0.44 * grain, 0.06, 0.4)
+    uPokes.value.forEach((v, i) => {
+      const p = this.pokes.list[i]
+      if (!p) return v.set(0, 0, 0, 0)
+      // Front and back of flat artwork are close together, and only one of them should give way.
+      const deep =
+        subject?.kind === 'flat' && Math.abs(p.out.z) > 0.5 ? Math.max(0.04, Math.abs(p.at.z) * 0.8) : wide * 0.8
+      v.set(p.at.x, p.at.y, p.at.z, p.depth)
+      uPokeWays.value[i].set(p.out.x, p.out.y, p.out.z, subject?.letters?.apart ? p.letter : -1)
+      uPokeSizes.value[i].set(wide, deep, Math.min(deep, wide) * 1.15 * s.squish)
+    })
   }
 
   private halfSize = new Vector3()
@@ -656,6 +812,14 @@ export class AsciiEngine {
     }
     half.y += s.wave * 0.105 + s.bob * 0.25
     half.z = half.z * (1 + s.breathe * 0.6) + s.wave * 0.3
+
+    const { letters } = this.subject ?? {}
+    if (letters?.apart) {
+      const sway = s.letterBob * letters.size
+      half.x += sway * 0.15
+      half.y += sway * 0.3
+      half.z += sway * 0.4
+    }
 
     if (s.puff !== 'off' || this.intro !== null) {
       const over = 1 + overshoot(s)

@@ -5,10 +5,13 @@ import {
   MeshLambertMaterial,
   Vector2,
   Vector3,
+  Vector4,
+  type DataTexture,
   type Material,
   type Texture,
 } from 'three'
-import { PAINTS } from '../paints'
+import { MAX_PAINTS } from '../paints'
+import { MAX_POKES } from './poke'
 
 const NOISE = /* glsl */ `
 vec3 lattice(vec3 p) {
@@ -31,9 +34,11 @@ vec3 noise3(vec3 p) {
 
 // Splits space into uneven chunks. Vertices use it to fly apart and pixels to find the gaps.
 const SHARDS = /* glsl */ `
-uniform float uBurst;
+uniform float uShards; // how many fit in one unit
 varying vec3 vRest;
-vec3 shardAt(vec3 p) { return p * 3.4 + 0.8 * noise3(p * 2.3 + 3.0) + 0.5; }
+varying float vBurst;
+flat varying vec2 vLetter; // colour, number
+vec3 shardAt(vec3 p) { return p * uShards + 0.8 * noise3(p * uShards * 0.68 + 3.0) + 0.5; }
 `
 
 const VERTEX_HEAD = /* glsl */ `
@@ -43,24 +48,84 @@ uniform float uTwist;
 uniform bool uTwistUpright;
 uniform vec3 uWave; // amplitude, waves across, phase
 uniform vec2 uNoise; // amount, frequency
+uniform float uBurst;
+uniform int uLetterMode; // 0 no letters, 1 only coloured, 2 moving on their own
+uniform highp sampler2D tLetters; // one column per letter, see POSE_ROWS
+attribute float letter;
+
+uniform vec4 uPokes[${MAX_POKES}]; // where, how far in
+uniform vec4 uPokeWays[${MAX_POKES}]; // which way is out, letter or -1 for any
+uniform vec3 uPokeSizes[${MAX_POKES}]; // reach across and into the shape, depth
 
 ${NOISE}
 ${SHARDS}
-vec3 deform(vec3 p) {
-  vec3 fly = vec3(0.0);
-  if (uBurst > 0.0) {
-    vec3 r = lattice(floor(shardAt(p)) + 7.0);
-    fly = (normalize(p + 0.3 * r + 0.001) * (0.75 + 0.45 * r.x) + 0.25 * r) * (1.0 - (1.0 - uBurst) * (1.0 - uBurst));
-    fly.y -= 0.45 * uBurst * uBurst;
+// This vertex's letter, read once because deform runs several times.
+vec4 seat;  // middle, size, colour
+vec4 air;   // width, height above the page, crinkle, burst
+vec4 shift; // offset
+vec4 lean;  // turn around x, y and z
+
+void readLetter() {
+  seat = vec4(0.0, 0.0, 1.0, -1.0);
+  air = vec4(1.0, 1.0, 0.0, uBurst);
+  shift = lean = vec4(0.0);
+  if (uLetterMode == 0) return;
+  int i = int(letter + 0.5);
+  seat = texelFetch(tLetters, ivec2(i, 0), 0);
+  if (uLetterMode < 2) return;
+  air = texelFetch(tLetters, ivec2(i, 1), 0);
+  shift = texelFetch(tLetters, ivec2(i, 2), 0);
+  lean = texelFetch(tLetters, ivec2(i, 3), 0);
+}
+
+/** Pressed in under the finger, with a soft ridge around it. */
+vec3 dent(vec3 p) {
+  vec3 push = vec3(0.0);
+  for (int i = 0; i < ${MAX_POKES}; i++) {
+    if (uPokes[i].w == 0.0) continue;
+    if (uPokeWays[i].w >= 0.0 && abs(uPokeWays[i].w - letter) > 0.5) continue;
+    vec3 d = p - uPokes[i].xyz, n = uPokeWays[i].xyz;
+    float along = dot(d, n);
+    vec3 across = d - along * n;
+    // Fades quickly into the shape, so the back stays where it is.
+    float q = dot(across, across) / (uPokeSizes[i].x * uPokeSizes[i].x)
+      + along * along / (uPokeSizes[i].y * uPokeSizes[i].y);
+    push -= n * uPokes[i].w * uPokeSizes[i].z * exp(-q) * (1.0 - 0.7 * q);
   }
-  if (uNoise.x > 0.0) {
+  return push;
+}
+
+vec2 spin(vec2 v, float a) { return vec2(v.x * cos(a) - v.y * sin(a), v.x * sin(a) + v.y * cos(a)); }
+
+vec3 deform(vec3 p) {
+  vec3 fly = vec3(0.0), pushed = dent(p);
+  float burst = air.w;
+  if (burst > 0.0) {
+    vec3 r = lattice(floor(shardAt(p)) + 7.0);
+    vec3 from = uLetterMode == 2 ? vec3(p.xy - seat.xy, p.z) : p;
+    fly = (normalize(from + 0.3 * r + 0.001) * (0.75 + 0.45 * r.x) + 0.25 * r) * (1.0 - (1.0 - burst) * (1.0 - burst));
+    if (uLetterMode == 2) fly *= 0.55;
+    fly.y -= 0.45 * burst * burst;
+  }
+  float lumps = uNoise.x + air.z;
+  if (lumps > 0.0) {
     // Depends on position alone, so surfaces that touch stay joined. Scaling z makes
     // front and back swell and sink together, as lumps instead of a bend. Lump height
     // follows lump size, so thick shapes don't get rougher than thin ones.
     vec3 q = p * uNoise.y + 37.0;
     vec3 n = noise3(q) + 0.4 * noise3(q * 2.1 + 11.0);
-    p.z *= max(0.05, 1.0 + 1.9 * uNoise.x * n.z / (uNoise.y * abs(p.z) + 0.35));
-    p.xy += 0.28 * uNoise.x / uNoise.y * n.xy;
+    p.z *= max(0.05, 1.0 + 1.9 * lumps * n.z / (uNoise.y * abs(p.z) + 0.35));
+    p.xy += 0.28 * lumps / uNoise.y * n.xy;
+  }
+  p += pushed;
+  if (uLetterMode == 2) {
+    vec3 q = vec3((p.xy - seat.xy) * air.x, p.z * air.y);
+    // Neighbours overlap. A hair's difference in depth keeps flat ones from flickering.
+    q.z += sign(q.z) * 0.004 * mod(letter, 2.0);
+    q.yz = spin(q.yz, lean.x);
+    q.zx = spin(q.zx, lean.y);
+    q.xy = spin(q.xy, lean.z);
+    p = q + vec3(seat.xy, 0.0) + shift.xyz;
   }
   float a = uWave.y * 3.14159265;
   p.z += uWave.x * sin(p.x * a - uWave.z);
@@ -77,6 +142,9 @@ vec3 deform(vec3 p) {
 // Bends happen in the subject's own upright space, after skinning, so models made of
 // many parts bend as one piece. The normal is rebuilt from two nearby deformed points.
 const VERTEX_PROJECT = /* glsl */ `
+readLetter();
+vBurst = air.w;
+vLetter = vec2(seat.w, letter);
 vec4 local = vec4(transformed, 1.0);
 #ifdef USE_INSTANCING
   local = instanceMatrix * local;
@@ -107,24 +175,27 @@ uniform float uRim;
 uniform float uGloss;
 uniform vec2 uDepthRange;
 uniform bool uStripes;
-uniform vec3 uPaints[${PAINTS.length}];
+uniform bool uPick;
+uniform vec3 uPaints[${MAX_PAINTS}];
+uniform float uPaintCount;
+vec3 paint(float i) { return uPaints[int(mod(i, uPaintCount))]; }
 ${NOISE}
 ${SHARDS}
 /** Wavy candy stripes, for artwork that has no colours to show. */
 vec3 stripes(vec3 p) {
   float at = 2.1 * p.y + 1.3 * p.x + 0.8 * p.z + 0.9 * noise3(p * 1.4 + 5.0).x;
-  return uPaints[int(mod(floor(at), ${PAINTS.length}.0))];
+  return paint(floor(at));
 }
 `
 
 const FRAGMENT_ALBEDO = /* glsl */ `
-if (uBurst > 0.0) {
+if (vBurst > 0.0) {
   // Cut along the chunk borders, where triangles are stretched, and wear the pieces away.
   vec3 gap = abs(fract(shardAt(vRest)) - 0.5) * 2.0;
-  if (max(gap.x, max(gap.y, gap.z)) > 0.94 * (1.0 - uBurst * uBurst)) discard;
+  if (max(gap.x, max(gap.y, gap.z)) > 0.94 * (1.0 - vBurst * vBurst)) discard;
 }
 #include <color_fragment>
-vec3 sourceColor = uStripes ? stripes(vRest) : diffuseColor.rgb;
+vec3 sourceColor = uStripes ? stripes(vRest) : vLetter.x >= 0.0 ? paint(vLetter.x) : diffuseColor.rgb;
 diffuseColor.rgb = mix(vec3(0.8), diffuseColor.rgb, uTextureMix);
 `
 
@@ -142,6 +213,13 @@ outgoingLight += uRim * pow(1.0 - facing, 2.5);
 float nearness = 1.0 - clamp((vViewPosition.z - uDepthRange.x) / (uDepthRange.y - uDepthRange.x), 0.0, 0.99);
 gGeo = vec4(normal, nearness);
 gAlbedo = vec4(sourceColor, 1.0);
+if (uPick) {
+  // For finding what's under the cursor: which letter, where on it and which way that faces.
+  vec3 out_ = normalize(cross(dFdx(vRest), dFdy(vRest)));
+  gl_FragColor = vec4(mod(vLetter.y, 256.0) / 255.0, floor(vLetter.y / 256.0) / 255.0, 0.0, 1.0);
+  gGeo = vec4(vRest * 0.4 + 0.5, 1.0);
+  gAlbedo = vec4(out_ * 0.5 + 0.5, 1.0);
+}
 `
 
 export const shadeUniforms = () => ({
@@ -153,12 +231,20 @@ export const shadeUniforms = () => ({
   uWave: { value: new Vector3(0, 1, 0) },
   uNoise: { value: new Vector2(0, 1) },
   uBurst: { value: 0 },
+  uShards: { value: 3.4 },
+  uLetterMode: { value: 0 },
+  tLetters: { value: null as DataTexture | null },
+  uPokes: { value: Array.from({ length: MAX_POKES }, () => new Vector4()) },
+  uPokeWays: { value: Array.from({ length: MAX_POKES }, () => new Vector4()) },
+  uPokeSizes: { value: Array.from({ length: MAX_POKES }, () => new Vector3()) },
+  uPick: { value: false },
   uTextureMix: { value: 0 },
   uRim: { value: 0 },
   uGloss: { value: 0 },
   uDepthRange: { value: new Vector2(0, 1) },
   uStripes: { value: false },
-  uPaints: { value: PAINTS.map((hex) => new Color(hex)) },
+  uPaints: { value: Array.from({ length: MAX_PAINTS }, () => new Color()) },
+  uPaintCount: { value: 1 },
 })
 
 /**

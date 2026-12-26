@@ -33,6 +33,7 @@ export const inflateOptions = (s: Settings): InflateOptions => ({
   soften: s.soften,
   spread: s.spread,
   seams: s.seams,
+  letterwise: s.source === 'text' && s.letterwise,
 })
 
 export async function makeModel(s: Settings, assets: Assets, materials: ShadeMaterials): Promise<Subject> {

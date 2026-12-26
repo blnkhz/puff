@@ -1,4 +1,5 @@
 import { useId, useRef, useState, type ReactNode } from 'react'
+import { MAX_PAINTS, PAINT_SETS, paintList, readPaints } from '../paints'
 import { DEFAULTS, RANGES, type Settings } from '../settings'
 import { patch, useSetting, useSettings } from '../store'
 
@@ -118,12 +119,23 @@ export function Slider({
   )
 }
 
-export function Toggle({ k, label, hint }: { k: BooleanKey; label: string; hint?: string }) {
+export function Toggle({
+  k,
+  label,
+  hint,
+  also,
+}: {
+  k: BooleanKey
+  label: string
+  hint?: string
+  /** Changes that come with switching it on */
+  also?: Partial<Settings>
+}) {
   const on = useSetting(k)
   return (
     <label className="row toggle" title={hint}>
       <span>{label}</span>
-      <input type="checkbox" role="switch" checked={on} onChange={(e) => patch({ [k]: e.target.checked })} />
+      <input type="checkbox" role="switch" checked={on} onChange={(e) => patch({ ...(e.target.checked && also), [k]: e.target.checked })} />
     </label>
   )
 }
@@ -238,6 +250,89 @@ export function ColorField({ k, label }: { k: 'ink' | 'paper' | 'ink2'; label: s
         }}
       />
     </div>
+  )
+}
+
+/** The colours that take turns in Full colour. */
+export function PaletteField() {
+  const id = useId()
+  const paints = useSetting('paints')
+  const [draft, setDraft] = useState<string | null>(null)
+  const list = paintList(paints)
+  const set = (next: string[]) => patch({ paints: next.map((hex) => hex.slice(1)).join('.') })
+  const spare = PAINT_SETS.flatMap((p) => paintList(p.paints)).find((hex) => !list.includes(hex))!
+  return (
+    <>
+      <div className="row paints" role="group" aria-labelledby={`${id}-label`}>
+        <span id={`${id}-label`}>Palette</span>
+        <div>
+          {list.map((hex, i) => (
+            <input
+              key={i}
+              type="color"
+              aria-label={`Palette colour ${i + 1}`}
+              value={hex}
+              onChange={(e) => set(list.with(i, e.target.value))}
+            />
+          ))}
+          <button
+            type="button"
+            className="chip"
+            aria-label="Remove the last colour"
+            disabled={list.length < 2}
+            onClick={() => set(list.slice(0, -1))}
+          >
+            −
+          </button>
+          <button
+            type="button"
+            className="chip"
+            aria-label="Add a colour"
+            disabled={list.length >= MAX_PAINTS}
+            onClick={() => set([...list, spare])}
+          >
+            +
+          </button>
+        </div>
+      </div>
+      <div className="row field" title="Paste hex codes, or the address of a palette from a site such as Coolors">
+        <label htmlFor={id}>Hex codes</label>
+        <input
+          id={id}
+          type="text"
+          spellCheck={false}
+          autoComplete="off"
+          value={draft ?? list.join(' ')}
+          onFocus={(e) => {
+            setDraft(list.join(' '))
+            e.target.select()
+          }}
+          onBlur={() => setDraft(null)}
+          onChange={(e) => {
+            setDraft(e.target.value)
+            const found = readPaints(e.target.value)
+            if (found) patch({ paints: found })
+          }}
+        />
+      </div>
+      <div className="paintsets" role="group" aria-label="Ready-made palettes">
+        {PAINT_SETS.map((p) => (
+          <button
+            type="button"
+            key={p.label}
+            aria-pressed={p.paints === paints}
+            onClick={() => patch({ paints: p.paints })}
+          >
+            <span aria-hidden="true">
+              {paintList(p.paints).map((hex) => (
+                <i key={hex} style={{ background: hex }} />
+              ))}
+            </span>
+            {p.label}
+          </button>
+        ))}
+      </div>
+    </>
   )
 }
 

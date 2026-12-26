@@ -1,5 +1,4 @@
-import { PAINTS } from '../paints'
-import type { Raster } from './inflate'
+import type { Letter, Raster } from './inflate'
 
 /** Empty pixels kept around the artwork: the solver needs a border, and "grow" needs room. */
 const PAD = 0.2
@@ -48,6 +47,7 @@ export async function rasterizeText(o: TextOptions, target: number): Promise<Ras
     ctx.letterSpacing = `${(o.spacing * px).toFixed(3)}px`
     ctx.textBaseline = 'alphabetic'
     ctx.textAlign = 'left'
+    ctx.direction = 'ltr'
   }
   setup(probe, EM)
 
@@ -78,49 +78,83 @@ export async function rasterizeText(o: TextOptions, target: number): Promise<Ras
   const { canvas, ctx } = canvas2d((right - left) * scale + 2 * pad, (bottom - top) * scale + 2 * pad)
   setup(ctx, EM * scale)
   ctx.fillStyle = '#fff'
-  const at = (l: (typeof visible)[number]) => [(l.x - left) * scale + pad, (l.y - top) * scale + pad] as const
-  for (const l of visible) ctx.fillText(l.line, ...at(l))
+  const letters: Letter[] = []
+  for (const l of visible) {
+    const x = (l.x - left) * scale + pad
+    const y = (l.y - top) * scale + pad
+    ctx.fillText(l.line, x, y)
+    const spots = placeLetters(l.line, ctx.font, ctx.letterSpacing, ctx.measureText(l.line).width)
+    for (const spot of spots) {
+      const letter = cutLetter(spot.text, x + spot.x, y, (c) => setup(c, EM * scale))
+      if (letter) letters.push(letter)
+    }
+  }
   const { width, height, data } = ctx.getImageData(0, 0, canvas.width, canvas.height)
-
-  // Again in colour. Emoji bring their own and ignore these.
-  ctx.clearRect(0, 0, width, height)
-  let count = 0
-  for (const l of visible) count = colorLetters(ctx, l.line, ...at(l), count)
-  return { width, height, data, letters: ctx.getImageData(0, 0, width, height).data }
+  return { width, height, data, letters }
 }
 
-/** Draws a line with each letter in the next colour. Returns how many letters there have been so far. */
-function colorLetters(ctx: CanvasRenderingContext2D, line: string, x: number, y: number, count: number) {
-  const letters = [...new Intl.Segmenter().segment(line)]
-  const upTo = (l: Intl.SegmentData) => ctx.measureText(line.slice(0, l.index + l.segment.length)).width
-  const next = () => PAINTS[count++ % PAINTS.length]
-
-  if (/[\u0590-\u08ff\ufb1d-\ufefc]/.test(line)) {
-    // Hebrew and Arabic run the other way, and Arabic letters join up, so colour the
-    // whole line in bands instead of drawing letters one at a time.
-    const width = ctx.measureText(line).width
-    const bands = ctx.createLinearGradient(x + width, 0, x, 0)
-    let from = 0
-    for (const l of letters) {
-      if (!l.segment.trim()) continue
-      const to = Math.min(1, Math.max(from, upTo(l) / width))
-      const color = next()
-      bands.addColorStop(from, color)
-      bands.addColorStop(to, color)
-      from = to
+/** Letters, or whole words in Arabic script, where letters join up. */
+function splitLetters(line: string) {
+  const out: { text: string; index: number }[] = []
+  for (const run of line.matchAll(/[\p{Script=Arabic}\p{M}\u200c\u200d]+|[^\p{Script=Arabic}]+/gu)) {
+    if (/\p{Script=Arabic}/u.test(run[0])) out.push({ text: run[0], index: run.index })
+    else {
+      for (const l of new Intl.Segmenter().segment(run[0])) {
+        out.push({ text: l.segment, index: run.index + l.index })
+      }
     }
-    ctx.fillStyle = bands
-    ctx.fillText(line, x, y)
-    return count
   }
+  return out.filter((l) => l.text.trim())
+}
 
-  for (const l of letters) {
-    if (!l.segment.trim()) continue
-    ctx.fillStyle = next()
-    // Measured from the end of the letter, so kerning with the one before is included.
-    ctx.fillText(l.segment, x + upTo(l) - ctx.measureText(l.segment).width, y)
+/**
+ * Where the letters of a line go, measured from its left. The page works it out, as it
+ * knows about kerning and about scripts that run from right to left.
+ */
+function placeLetters(line: string, font: string, spacing: string, width: number) {
+  const span = document.createElement('span')
+  span.style.cssText = `all: initial; direction: ltr; position: absolute; visibility: hidden; white-space: pre`
+  span.style.font = font
+  span.style.letterSpacing = spacing
+  span.textContent = line
+  document.documentElement.append(span)
+  try {
+    const whole = span.getBoundingClientRect()
+    const scale = width / (whole.width || 1)
+    const range = document.createRange()
+    return splitLetters(line).map(({ text, index }) => {
+      range.setStart(span.firstChild!, index)
+      range.setEnd(span.firstChild!, index + text.length)
+      return { text, x: (range.getBoundingClientRect().left - whole.left) * scale }
+    })
+  } finally {
+    span.remove()
   }
-  return count
+}
+
+/** Draws one letter by itself, on the same pixel grid as the whole text. */
+function cutLetter(text: string, x: number, y: number, setup: (ctx: CanvasRenderingContext2D) => void): Letter | null {
+  const { canvas, ctx } = canvas2d(1, 1)
+  setup(ctx)
+  const m = ctx.measureText(text)
+  const x0 = Math.floor(x - m.actualBoundingBoxLeft) - 1
+  const y0 = Math.floor(y - m.actualBoundingBoxAscent) - 1
+  const width = Math.ceil(x + m.actualBoundingBoxRight) + 1 - x0
+  const height = Math.ceil(y + m.actualBoundingBoxDescent) + 1 - y0
+  if (!(width > 2 && height > 2)) return null
+  // Resizing clears the canvas and its settings.
+  canvas.width = width
+  canvas.height = height
+  setup(ctx)
+  ctx.fillStyle = '#fff'
+  ctx.fillText(text, x - x0, y - y0)
+  const { data } = ctx.getImageData(0, 0, width, height)
+  // Emoji and colour fonts ignore the white they're asked for.
+  let own = false
+  for (let i = 0; i < data.length && !own; i += 4) {
+    own = data[i + 3] > 250 && Math.min(data[i], data[i + 1], data[i + 2]) < 200
+  }
+  return { x: x0, y: y0, width, height, data, own }
 }
 
 function loadImage(url: string): Promise<HTMLImageElement> {

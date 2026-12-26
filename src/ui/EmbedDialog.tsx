@@ -86,6 +86,7 @@ export default function EmbedDialog({ onClose }: { onClose: () => void }) {
             { value: 'none', label: 'Nothing' },
           ]}
         />
+        {s.embedReact !== 'none' && s.squish > 0 && <p className="note">Visitors can poke it too. Try it above.</p>}
         <Toggle k="embedIntro" label="Puff up when it scrolls into view" hint="Once, using the puff time and bounce from Motion" />
         <Toggle k="exportBackground" label="Background" hint="Off lets the page show through" />
         <Tabs

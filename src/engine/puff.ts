@@ -14,7 +14,7 @@ export interface Puff {
 
 type PuffSettings = Pick<
   Settings,
-  'puff' | 'puffTime' | 'puffBounce' | 'puffBreaths' | 'puffCrinkle' | 'loop'
+  'puff' | 'puffTime' | 'puffBounce' | 'puffBreaths' | 'puffCrinkle' | 'loop' | 'source' | 'letterwise' | 'stagger'
 >
 
 const clamp = (x: number) => Math.min(1, Math.max(0, x))
@@ -68,6 +68,22 @@ export function puffAt(s: PuffSettings, time: number): Puff {
 /** Puffs up once and stays that way. */
 export const introAt = (s: PuffSettings, elapsed: number) => filled(blow((elapsed - 0.25) / s.puffTime, s), s)
 
+/** Seconds between the first and the last letter puffing up. */
+export const spreadOf = ({ source, letterwise, stagger, loop }: PuffSettings) =>
+  source === 'text' && letterwise ? stagger * loop * 0.5 : 0
+
+/**
+ * One letter of several, `share` being 0 for the first and 1 for the last. Each gets a
+ * shorter loop with a wait before and after, so they're all back where they began in time.
+ */
+export function letterPuffAt(s: PuffSettings, time: number, intro: number | null, share: number): Puff {
+  const spread = spreadOf(s)
+  if (intro !== null) return introAt(s, intro - share * spread)
+  const loop = s.loop - spread
+  const at = Math.min(loop - 1e-6, Math.max(0, (time % s.loop) - share * spread))
+  return puffAt({ ...s, loop }, at)
+}
+
 /** How far past full the bounce can take it, for keeping it in frame. */
 export const overshoot = ({ puff, puffBounce, puffBreaths }: PuffSettings) =>
   Math.max((0.34 * puffBounce ** 1.5) / puffBreaths, puff === 'pop' ? 0.12 : 0)
@@ -75,6 +91,8 @@ export const overshoot = ({ puff, puffBounce, puffBreaths }: PuffSettings) =>
 /** A good moment for a single picture, as a share of the loop. */
 export function stillPhase(s: PuffSettings) {
   if (s.puff === 'off') return 0.1
-  const { full, end } = timing(s)
-  return (full + end) / 2 / s.loop
+  // With letters taking turns, that's between the last one filling up and the first one going.
+  const spread = spreadOf(s)
+  const { full, end } = timing({ ...s, loop: s.loop - spread })
+  return (full + spread + end) / 2 / s.loop
 }

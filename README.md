@@ -22,14 +22,19 @@ Files can also be dropped anywhere on the page, and SVG code or images pasted.
 
 | On the artwork | |
 | --- | --- |
+| Press | Poke it. It dents, then wobbles back |
 | Drag | Orbit |
 | Shift-drag or right-drag | Move |
 | Scroll or pinch | Zoom |
-| Double-click | Recentre |
+| Double-click the background | Recentre |
 | Space | Play or pause |
 
 **Colour by: Full colour** shows the artwork's own colours. Text gets a new colour for each letter, and artwork with
-no colour at all, such as an STL file or a black icon, gets stripes. Those colours are in `src/paints.ts`.
+no colour at all, such as an STL file or a black icon, gets stripes. Pick those colours under **Palette**, or paste
+hex codes or the address of a palette from a site such as Coolors. The ready-made ones are in `src/paints.ts`.
+
+**Squish** in the Motion section sets how far it dents when pressed, and 0 turns that off. Embeds can be poked too,
+unless they react to nothing. Exported files never show a dent.
 
 Undo and redo are in the panel, or Cmd/Ctrl+Z and Shift+Cmd/Ctrl+Z. **Surprise me** restyles whatever is on
 stage and leaves your words or picture alone.
@@ -42,6 +47,9 @@ models, images and fonts are not.
 **Puff up** in the Motion section makes inflating part of the loop: *In and out* goes flat again at the end, *Pop*
 bursts. Text and SVGs start flat; 3D models can't be flattened, so they grow from nothing. Breaths, bounce and
 crinkle are under Fine-tune.
+
+**Letter by letter** makes every letter a balloon of its own. *Take turns* sets how long they wait for each other, and
+*Letter bob* lets them float about. Arabic is split by word, as its letters join up.
 
 ## What comes out
 
@@ -108,6 +116,8 @@ are already out there will change too. The same goes for the character set names
    result is the balloon's height: a disc gives an exact hemisphere.
 2. **Shade** (`src/engine/material.ts`). three.js renders the scene at 4×6 samples per character, writing lit
    colour, normals with depth, and unlit colour in a single draw.
+   Letters are posed through a small texture with one column each, and a poke is a dent on a spring
+   (`src/engine/poke.ts`). To find what's under the cursor, a few pixels are drawn again with positions for colours.
 3. **Pick characters** (`CELL_FRAG` in `src/engine/shaders.ts`). A pass with one pixel per character compares
    six regions of each cell with the measured ink of every glyph and keeps the closest.
 4. **Print** (`PRINT_FRAG`). Glyphs are copied from an atlas pixel for pixel. Text and HTML exports read the

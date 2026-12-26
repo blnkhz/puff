@@ -13,8 +13,19 @@ export interface Raster {
   height: number
   /** Unpremultiplied sRGB, as returned by getImageData */
   data: Uint8ClampedArray
-  /** The same text with each letter in its own colour. Joined letters may not cover it exactly. */
-  letters?: Uint8ClampedArray
+  /** Text only: every letter by itself */
+  letters?: Letter[]
+}
+
+/** A cut-out of one letter, in the same units as the whole picture. */
+export interface Letter {
+  x: number
+  y: number
+  width: number
+  height: number
+  data: Uint8ClampedArray
+  /** Has its own colours, as emoji do */
+  own: boolean
 }
 
 export interface InflateOptions {
@@ -27,6 +38,8 @@ export interface InflateOptions {
   spread: number
   /** 0..1, how strongly colour boundaries are pinched in */
   seams: number
+  /** Makes every letter a balloon of its own */
+  letterwise: boolean
 }
 
 export interface InflatedShape {
@@ -38,8 +51,10 @@ export interface InflatedShape {
   grad: Float32Array
   /** Linear RGB per vertex */
   rgb: Float32Array
-  /** The same for text with each letter in its own colour */
-  letters: Float32Array | null
+  /** Which letter each vertex is part of */
+  letter: Float32Array | null
+  /** Middle and size of every letter, in the same units as xy */
+  letters: { x: number; y: number; size: number; own: boolean }[]
   /** Front-facing triangles */
   tris: Uint32Array
   /** Outline as directed vertex pairs */
@@ -237,27 +252,178 @@ for (let i = 0; i < 256; i++) {
   toLinear[i] = c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
 }
 
-export function inflate(raster: Raster, opts: InflateOptions): InflatedShape | null {
-  const { width: w, height: h, data } = raster
-  const n = w * h
-
-  let a: Float32Array = new Float32Array(n)
-  for (let i = 0; i < n; i++) {
+/** How solid each pixel is. */
+function readMask({ data }: Raster, mask: InflateOptions['mask']) {
+  const a = new Float32Array(data.length / 4)
+  for (let i = 0; i < a.length; i++) {
     const alpha = data[i * 4 + 3] / 255
-    if (opts.mask === 'alpha') {
+    if (mask === 'alpha') {
       a[i] = alpha
     } else {
       const lum =
         (0.2126 * data[i * 4] + 0.7152 * data[i * 4 + 1] + 0.0722 * data[i * 4 + 2]) / 255
       // Stretch around mid-grey so near-white and near-black land cleanly on 0 and 1.
       const t = Math.min(1, Math.max(0, (lum - 0.5) * 2 + 0.5))
-      a[i] = alpha * (opts.mask === 'light' ? t : 1 - t)
+      a[i] = alpha * (mask === 'light' ? t : 1 - t)
     }
   }
+  return a
+}
 
-  const box = bounds(a, w, h)
+export function inflate(raster: Raster, opts: InflateOptions): InflatedShape | null {
+  const mask = readMask(raster, opts.mask)
+  const box = bounds(mask, raster.width, raster.height)
   if (!box) return null
-  const unit = Math.min(box.w, box.h)
+  const whole = Math.min(box.w, box.h)
+  const { letters = [] } = raster
+
+  if (opts.letterwise && letters.length) {
+    // Thickening and softening go by the size of a letter, not of a whole block of text. On a
+    // single line that's much the same, so splitting it up doesn't change how it looks.
+    const sizes = letters.map((l) => Math.max(l.width, l.height)).sort((a, b) => a - b)
+    const unit = Math.min(whole, sizes[sizes.length >> 1])
+    const room = Math.ceil(Math.max(0, opts.grow) * unit + blurSize(opts, unit) * 2.5) + 3
+    const parts = letters.map((l) => {
+      const roomy = addRoom(l, room)
+      return balloon(roomy, readMask(roomy, opts.mask), opts, unit, l.x - room, l.y - room)
+    })
+    return join(parts, letters, (part) => part)
+  }
+
+  const part = balloon(raster, mask, opts, whole, 0, 0)
+  if (!letters.length) return join([part], letters)
+  // Joined letters and thickened outlines reach past the cut-outs, so go by the nearest one.
+  const { width: w, height: h } = raster
+  const owner = new Int16Array(w * h)
+  const gap = new Float64Array(w * h).fill(INF)
+  letters.forEach((l, id) => {
+    for (let y = Math.max(0, -l.y); y < Math.min(l.height, h - l.y); y++) {
+      for (let x = Math.max(0, -l.x); x < Math.min(l.width, w - l.x); x++) {
+        if (l.data[(y * l.width + x) * 4 + 3] < 128) continue
+        const i = (y + l.y) * w + x + l.x
+        owner[i] = id
+        gap[i] = 0
+      }
+    }
+  })
+  const nearest = edt(gap, w, h)
+  return join([part], letters, (_, pixel) => owner[nearest[pixel]])
+}
+
+const blurSize = (opts: InflateOptions, unit: number) => 0.7 + opts.soften * unit * 0.06
+
+function addRoom({ width, height, data }: Letter, room: number): Raster {
+  const w = width + 2 * room
+  const h = height + 2 * room
+  const out = new Uint8ClampedArray(w * h * 4)
+  for (let y = 0; y < height; y++) {
+    out.set(data.subarray(y * width * 4, (y + 1) * width * 4), ((y + room) * w + room) * 4)
+  }
+  return { width: w, height: h, data: out }
+}
+
+/** One closed surface, in the pixels of the whole picture. */
+interface Part {
+  xy: Float32Array
+  p: Float32Array
+  grad: Float32Array
+  rgb: Float32Array
+  /** The pixel each vertex came from */
+  pixel: Uint32Array
+  tris: number[]
+  rim: number[]
+  rimStart: number
+  pMax: number
+  box: { x: number; y: number; w: number; h: number }
+  /** Darkest and lightest value of each channel */
+  lo: number[]
+  hi: number[]
+}
+
+/** Puts the parts in one mesh, centred, with all outline vertices at the end. */
+function join(
+  all: (Part | null)[],
+  letters: Letter[],
+  letterOf?: (part: number, pixel: number) => number,
+): InflatedShape | null {
+  const parts = all.filter((x) => x !== null)
+  if (!parts.length) return null
+  const x0 = Math.min(...parts.map((b) => b.box.x))
+  const y0 = Math.min(...parts.map((b) => b.box.y))
+  const contentWidth = Math.max(...parts.map((b) => b.box.x + b.box.w)) - x0
+  const contentHeight = Math.max(...parts.map((b) => b.box.y + b.box.h)) - y0
+  const cx = x0 + (contentWidth - 1) / 2
+  const cy = y0 + (contentHeight - 1) / 2
+
+  const rimStart = parts.reduce((n, x) => n + x.rimStart, 0)
+  const total = parts.reduce((n, x) => n + x.p.length, 0)
+  const xy = new Float32Array(total * 2)
+  const p = new Float32Array(total)
+  const grad = new Float32Array(total * 2)
+  const rgb = new Float32Array(total * 3)
+  const letter = letterOf ? new Float32Array(total) : null
+  const tris = new Uint32Array(parts.reduce((n, x) => n + x.tris.length, 0))
+  const rim = new Uint32Array(parts.reduce((n, x) => n + x.rim.length, 0))
+  let inner = 0
+  let outer = rimStart
+  let t = 0
+  let r = 0
+  all.forEach((part, index) => {
+    if (!part) return
+    const split = part.rimStart
+    const to = (i: number) => (i < split ? inner + i : outer + i - split)
+    for (let i = 0; i < part.p.length; i++) {
+      const o = to(i)
+      xy[o * 2] = part.xy[i * 2] - cx
+      xy[o * 2 + 1] = cy - part.xy[i * 2 + 1]
+      p[o] = part.p[i]
+      grad[o * 2] = part.grad[i * 2]
+      grad[o * 2 + 1] = part.grad[i * 2 + 1]
+      for (let c = 0; c < 3; c++) rgb[o * 3 + c] = part.rgb[i * 3 + c]
+      if (letter) letter[o] = letterOf!(index, part.pixel[i])
+    }
+    for (const i of part.tris) tris[t++] = to(i)
+    for (const i of part.rim) rim[r++] = to(i)
+    inner += split
+    outer += part.p.length - split
+  })
+
+  const lo = [0, 1, 2].map((c) => Math.min(...parts.map((x) => x.lo[c])))
+  const hi = [0, 1, 2].map((c) => Math.max(...parts.map((x) => x.hi[c])))
+  return {
+    xy,
+    p,
+    grad,
+    rgb,
+    letter,
+    letters: letters.map((l) => ({
+      x: l.x + (l.width - 1) / 2 - cx,
+      y: cy - l.y - (l.height - 1) / 2,
+      size: Math.max(l.width, l.height) - 2,
+      own: l.own,
+    })),
+    tris,
+    rim,
+    rimStart,
+    pMax: Math.max(...parts.map((x) => x.pMax)),
+    contentWidth,
+    contentHeight,
+    mono: Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) < 24,
+    plain: Math.max(...hi) - Math.min(...lo) < 24,
+  }
+}
+
+function balloon(
+  raster: Raster,
+  mask: Float32Array,
+  opts: InflateOptions,
+  unit: number,
+  left: number,
+  top: number,
+): Part | null {
+  const { width: w, height: h, data } = raster
+  const n = w * h
+  let a = mask
 
   // Where to read each pixel's colour. Changes when the outline is grown past the artwork.
   let colorAt: Int32Array | null = null
@@ -278,7 +444,7 @@ export function inflate(raster: Raster, opts: InflateOptions): InflatedShape | n
   }
 
   // A light blur gives the outline a sub-pixel gradient to follow; more of it melts corners.
-  const sigma = 0.7 + opts.soften * unit * 0.06
+  const sigma = blurSize(opts, unit)
   a = blur(a, w, h, sigma)
   if (sigma > 1.2) {
     // Re-steepen so the solver still sees a crisp edge after heavy softening.
@@ -318,12 +484,7 @@ export function inflate(raster: Raster, opts: InflateOptions): InflatedShape | n
   let pMax = 1e-6
   for (let i = 0; i < n; i++) if (p[i] > pMax) pMax = p[i]
 
-  const { letters } = raster
-  if (!letters) return triangulate(a, p, pMax, w, h, px)
-  const gap = new Float64Array(n)
-  for (let i = 0; i < n; i++) gap[i] = letters[i * 4 + 3] < 128 ? INF : 0
-  const nearest = edt(gap, w, h)
-  return triangulate(a, p, pMax, w, h, px, (i, c) => letters[nearest[i] * 4 + c])
+  return triangulate(a, p, pMax, w, h, px, left, top)
 }
 
 function bounds(a: Float32Array, w: number, h: number) {
@@ -351,16 +512,15 @@ function triangulate(
   w: number,
   h: number,
   px: (i: number, c: number) => number,
-  letterPx?: (i: number, c: number) => number,
-): InflatedShape | null {
+  left: number,
+  top: number,
+): Part | null {
   // The solver needs an empty border, so anything touching the frame is cut there.
   for (let x = 0; x < w; x++) a[x] = a[(h - 1) * w + x] = 0
   for (let y = 0; y < h; y++) a[y * w] = a[y * w + w - 1] = 0
 
   const box = bounds(a, w, h)
   if (!box) return null
-  const cx = box.x + (box.w - 1) / 2
-  const cy = box.y + (box.h - 1) / 2
 
   const inside = (i: number) => a[i] >= 0.5
   const gridId = new Int32Array(w * h).fill(-1)
@@ -424,7 +584,7 @@ function triangulate(
   const pv = new Float32Array(total)
   const grad = new Float32Array(total * 2)
   const rgb = new Float32Array(total * 3)
-  const letters = letterPx ? new Float32Array(total * 3) : null
+  const pixel = new Uint32Array(total)
   const gx = (i: number) => (p[i + 1] - p[i - 1]) / 2
   const gy = (i: number) => -(p[i + w] - p[i - w]) / 2
   const lo = [255, 255, 255]
@@ -433,15 +593,15 @@ function triangulate(
   for (let i = 0; i < w * h; i++) {
     const id = gridId[i]
     if (id < 0) continue
-    xy[id * 2] = (i % w) - cx
-    xy[id * 2 + 1] = cy - Math.floor(i / w)
+    xy[id * 2] = (i % w) + left
+    xy[id * 2 + 1] = Math.floor(i / w) + top
+    pixel[id] = i
     pv[id] = p[i]
     grad[id * 2] = gx(i)
     grad[id * 2 + 1] = gy(i)
     for (let c = 0; c < 3; c++) {
       const v = px(i, c)
       rgb[id * 3 + c] = toLinear[v]
-      if (letters) letters[id * 3 + c] = toLinear[letterPx!(i, c)]
       if (a[i] > 0.9) {
         if (v < lo[c]) lo[c] = v
         if (v > hi[c]) hi[c] = v
@@ -456,15 +616,13 @@ function triangulate(
     const id = gridCount + e
     const xi = i % w
     const yi = Math.floor(i / w)
-    xy[id * 2] = xi + ((j % w) - xi) * t - cx
-    xy[id * 2 + 1] = cy - (yi + (Math.floor(j / w) - yi) * t)
+    xy[id * 2] = xi + ((j % w) - xi) * t + left
+    xy[id * 2 + 1] = yi + (Math.floor(j / w) - yi) * t + top
+    pixel[id] = i
     // The inner neighbour has the more reliable slope; the outer one is clamped to zero.
     grad[id * 2] = gx(i)
     grad[id * 2 + 1] = gy(i)
-    for (let c = 0; c < 3; c++) {
-      rgb[id * 3 + c] = toLinear[px(i, c)]
-      if (letters) letters[id * 3 + c] = toLinear[letterPx!(i, c)]
-    }
+    for (let c = 0; c < 3; c++) rgb[id * 3 + c] = toLinear[px(i, c)]
   }
 
   return {
@@ -472,14 +630,13 @@ function triangulate(
     p: pv,
     grad,
     rgb,
-    letters,
-    tris: Uint32Array.from(tris),
-    rim: Uint32Array.from(rim),
+    pixel,
+    tris,
+    rim,
     rimStart: gridCount,
     pMax,
-    contentWidth: box.w,
-    contentHeight: box.h,
-    mono: Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) < 24,
-    plain: Math.max(...hi) - Math.min(...lo) < 24,
+    box: { ...box, x: box.x + left, y: box.y + top },
+    lo,
+    hi,
   }
 }
