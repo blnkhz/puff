@@ -24,6 +24,7 @@ import {
   WebGLRenderTarget,
 } from 'three'
 import { fontStack } from '../fonts'
+import { FORMAT_SCALE } from '../formats'
 import { paintList } from '../paints'
 import type { Settings } from '../settings'
 import type { Letters, Subject } from '../source/subject'
@@ -80,6 +81,28 @@ export interface OffScreen {
   settings: Partial<Settings>
 }
 
+/** A picture of a fixed shape, with a zoom and position of its own. Sizes are in CSS pixels. */
+export interface Shot {
+  width: number
+  height: number
+  zoom: number
+  x: number
+  y: number
+}
+
+/** Where the shot sits in the container, in CSS pixels. */
+export interface ShotBox {
+  left: number
+  top: number
+  width: number
+  height: number
+}
+
+/** Space kept around the shot on screen, in CSS pixels */
+const SHOT_ROOM = 18
+/** Canvas pixels to spend on showing a shot with its surroundings */
+const SHOT_PIXELS = 8e6
+
 export interface EngineStats {
   cols: number
   rows: number
@@ -98,6 +121,7 @@ export class AsciiEngine {
   readonly canvas: HTMLCanvasElement
   onStats?: (s: EngineStats) => void
   onPhase?: (phase: number) => void
+  onShotBox?: (box: ShotBox | null) => void
   /** What frames are drawn on while playing */
   backing: Backing = 'screen'
   /** Seconds since it started to puff up, for doing that only once. Null follows the loop. */
@@ -139,6 +163,14 @@ export class AsciiEngine {
   private _playing = true
   private exporting = false
   private ratioOverride: number | null = null
+  private _shot: Shot | null = null
+  /** Leaves out the surroundings of the shot, for exports */
+  private tight = false
+  /** Pixels around the shot, and cells beyond its edge */
+  private pad = new Vector2()
+  private spare = new Vector2()
+  /** How canvas pixels map to CSS pixels in the container */
+  private view = { left: 0, top: 0, scale: 1 }
   private maxRatio: number
   private offScreen: OffScreen | null = null
   private frames = 0
@@ -173,6 +205,7 @@ export class AsciiEngine {
         tGlyphs: u<Texture | null>(null),
         uSub: u(this.sub),
         uGrid: u(this.grid),
+        uSpare: u(this.spare),
         uCellPx: u(new Vector2()),
         uRamp: u(1),
         uEdgeStart: u(0),
@@ -272,12 +305,12 @@ export class AsciiEngine {
     }))
 
     // Enlarge the few pixels around the point to fill the target.
-    const ratio = canvas.width / Math.max(1, this.container.clientWidth)
+    const { left, top, scale: ratio } = this.view
     const origin = this.printPass.uniforms.uOrigin.value as Vector2
     const width = grid.x * this.atlas.cellWidth
     const height = grid.y * this.atlas.cellHeight
-    const cx = ((x * ratio - origin.x) / width) * 2 - 1
-    const cy = ((canvas.height - y * ratio - origin.y) / height) * 2 - 1
+    const cx = (((x - left) * ratio - origin.x) / width) * 2 - 1
+    const cy = ((canvas.height - (y - top) * ratio - origin.y) / height) * 2 - 1
     const sx = width / (PICK * PICK_STEP * ratio)
     const sy = height / (PICK * PICK_STEP * ratio)
     const projection = camera.projectionMatrix.clone()
@@ -326,6 +359,18 @@ export class AsciiEngine {
     this.last = 0
   }
 
+  /** Frames everything for a picture of this shape. Null fills the container. */
+  set shot(shot: Shot | null) {
+    if (this.exporting) return
+    this._shot = shot
+    this.invalidate()
+    this.resize()
+  }
+
+  get shot() {
+    return this._shot
+  }
+
   /** Stops the clock and all drawing, for when it's scrolled out of view. */
   set asleep(on: boolean) {
     cancelAnimationFrame(this.raf)
@@ -344,18 +389,20 @@ export class AsciiEngine {
 
   /** Reads back exactly what is on screen. */
   read(withColors = false): Cells {
-    const { x: cols, y: rows } = this.grid
+    const { x, y } = this.spare
+    const cols = this.grid.x - 2 * x
+    const rows = this.grid.y - 2 * y
     const target = this.cells![this.current]
     const grab = (index: number) => {
       const buffer = new Uint8Array(cols * rows * 4)
-      this.renderer.readRenderTargetPixels(target, 0, 0, cols, rows, buffer, undefined, index)
+      this.renderer.readRenderTargetPixels(target, x, y, cols, rows, buffer, undefined, index)
       return buffer
     }
     return { cols, rows, chars: this.atlas!.chars, cells: grab(0), colors: withColors ? grab(1) : null }
   }
 
   /**
-   * Steps through one loop, calling back right after each frame is drawn. Live
+   * Steps through one loop, or several, calling back right after each frame is drawn. Live
    * playback stops meanwhile and picks up where it was.
    */
   async exportLoop(
@@ -365,21 +412,28 @@ export class AsciiEngine {
       signal,
       backing = 'screen',
       offScreen = null,
-    }: { signal?: AbortSignal; backing?: Backing; offScreen?: OffScreen | null } = {},
+      repeats = 1,
+    }: { signal?: AbortSignal; backing?: Backing; offScreen?: OffScreen | null; repeats?: number } = {},
   ) {
     const { loop, trails } = this.getSettings()
     const count = Math.max(1, Math.round(loop * fps))
+    const total = count * repeats
     const resumeAt = this.time
+    if (this._shot && !offScreen) {
+      // Only the shot is needed, and it's a lot less to draw.
+      this.tight = true
+      this.resize()
+    }
     this.exporting = true
     this.offScreen = offScreen
     this.pokes.list = []
     try {
       // Run up to the start so trails from the end of the loop are already there.
       const warmup = Math.min(count, Math.ceil(fps * (trails > 0 ? trails * 4 + 0.2 : 0.2)))
-      for (let i = -warmup; i < count; i++) {
+      for (let i = -warmup; i < total; i++) {
         signal?.throwIfAborted()
         this.draw((((i + count) % count) / count) * loop, 1 / fps, backing)
-        if (i >= 0) await onFrame(i, count)
+        if (i >= 0) await onFrame(i, total)
         // Let the page repaint and take clicks.
         if (i % 4 === 0) await new Promise((r) => setTimeout(r))
       }
@@ -390,6 +444,7 @@ export class AsciiEngine {
       this.last = 0
       this.invalidate()
       // The window may have changed size while resizing was on hold.
+      this.tight = false
       this.resize()
     }
   }
@@ -417,7 +472,13 @@ export class AsciiEngine {
   }
 
   private get ratio() {
-    return this.ratioOverride ?? Math.min(window.devicePixelRatio || 1, this.maxRatio)
+    return this.ratioOverride ?? (this._shot ? FORMAT_SCALE : Math.min(window.devicePixelRatio || 1, this.maxRatio))
+  }
+
+  /** The part of the canvas that is the picture: all of it, or the shot. */
+  get picture(): PixelRect {
+    const { x, y } = this.pad
+    return { x, y, width: this.canvas.width - 2 * x, height: this.canvas.height - 2 * y }
   }
 
   /** Where a block of cells sits on the canvas. Rows count from the top. */
@@ -425,8 +486,8 @@ export class AsciiEngine {
     const { cellWidth: cw, cellHeight: ch } = this.atlas!
     const origin = this.printPass.uniforms.uOrigin.value as Vector2
     return {
-      x: origin.x + crop.x0 * cw,
-      y: origin.y + (this.grid.y - 1 - crop.y1) * ch,
+      x: origin.x + (this.spare.x + crop.x0) * cw,
+      y: origin.y + (this.grid.y - this.spare.y - 1 - crop.y1) * ch,
       width: (crop.x1 - crop.x0 + 1) * cw,
       height: (crop.y1 - crop.y0 + 1) * ch,
     }
@@ -499,21 +560,70 @@ export class AsciiEngine {
       const fps = this.statsAt ? (this.frames * 1000) / (now - this.statsAt) : 0
       this.frames = 0
       this.statsAt = now
-      this.onStats?.({ cols: this.grid.x, rows: this.grid.y, fps: Math.round(fps) })
+      this.onStats?.({
+        cols: this.grid.x - 2 * this.spare.x,
+        rows: this.grid.y - 2 * this.spare.y,
+        fps: Math.round(fps),
+      })
     }
   }
 
   private resize() {
-    const { clientWidth, clientHeight } = this.container
-    const w = Math.max(1, Math.floor(clientWidth * this.ratio))
-    const h = Math.max(1, Math.floor(clientHeight * this.ratio))
-    if (this.canvas.width === w && this.canvas.height === h) return
     if (this.exporting) return
+    const { clientWidth, clientHeight } = this.container
+    let w = Math.max(1, Math.floor(clientWidth * this.ratio))
+    let h = Math.max(1, Math.floor(clientHeight * this.ratio))
+    if (this._shot) {
+      ;[w, h] = this.placeShot(this._shot, clientWidth, clientHeight)
+    } else {
+      // Set here because without it the canvas stretches its container, which enlarges the canvas, and so on.
+      Object.assign(this.canvas.style, { position: '', left: '', top: '', width: '100%', height: '100%' })
+      this.pad.set(0, 0)
+      this.view = { left: 0, top: 0, scale: w / Math.max(1, clientWidth) }
+      this.onShotBox?.(null)
+    }
+    if (this.canvas.width === w && this.canvas.height === h) return
     this.renderer.setPixelRatio(1)
     this.renderer.setSize(w, h, false)
     // Setting the size clears the canvas, so redraw before the browser paints.
     this.dirty = true
     if (this.subject) this.draw(this.time, 0, this.backing)
+  }
+
+  /**
+   * Fits the shot in the container and works out the canvas size. The canvas has the pixels
+   * of the finished picture and is only shown smaller, so what you see is what's exported.
+   */
+  private placeShot(shot: Shot, across: number, down: number): [width: number, height: number] {
+    const width = shot.width * this.ratio
+    const height = shot.height * this.ratio
+    const scale = Math.max(width / Math.max(40, across - 2 * SHOT_ROOM), height / Math.max(40, down - 2 * SHOT_ROOM))
+    this.pad.set(0, 0)
+    if (!this.tight && this.ratioOverride === null) {
+      const y = Math.max(0, Math.ceil((down * scale - height) / 2))
+      const x = Math.max(0, Math.ceil((across * scale - width) / 2))
+      const most = SHOT_PIXELS / (height + 2 * y)
+      this.pad.set(Math.max(0, Math.min(x, Math.floor((most - width) / 2))), y)
+    }
+    const w = width + 2 * this.pad.x
+    const h = height + 2 * this.pad.y
+    const left = (across - w / scale) / 2
+    const top = (down - h / scale) / 2
+    Object.assign(this.canvas.style, {
+      position: 'absolute',
+      left: `${left}px`,
+      top: `${top}px`,
+      width: `${w / scale}px`,
+      height: `${h / scale}px`,
+    })
+    this.view = { left, top, scale }
+    this.onShotBox?.({
+      left: left + this.pad.x / scale,
+      top: top + this.pad.y / scale,
+      width: width / scale,
+      height: height / scale,
+    })
+    return [w, h]
   }
 
   private syncAtlas(s: Settings) {
@@ -551,8 +661,26 @@ export class AsciiEngine {
   }
 
   private syncTargets(atlas: GlyphAtlas) {
-    const cols = this.offScreen?.cols ?? Math.max(1, Math.floor(this.canvas.width / atlas.cellWidth))
-    const rows = this.offScreen?.rows ?? Math.max(1, Math.floor(this.canvas.height / atlas.cellHeight))
+    const { cellWidth, cellHeight } = atlas
+    let { cols, rows } = this.offScreen ?? { cols: 0, rows: 0 }
+    this.spare.set(0, 0)
+    if (!this.offScreen) {
+      const { width, height } = this.picture
+      cols = Math.max(1, Math.floor(width / cellWidth))
+      rows = Math.max(1, Math.floor(height / cellHeight))
+      const inset = new Vector2(Math.floor((width - cols * cellWidth) / 2), Math.floor((height - rows * cellHeight) / 2))
+      if (this._shot) {
+        // Carry on past the edge, so artwork that's cropped runs right up to it.
+        this.spare.set(
+          Math.ceil((this.pad.x + inset.x + 1) / cellWidth),
+          Math.ceil((this.pad.y + inset.y + 1) / cellHeight),
+        )
+        cols += 2 * this.spare.x
+        rows += 2 * this.spare.y
+      }
+      const origin = this.printPass.uniforms.uOrigin.value as Vector2
+      origin.set(cellWidth, cellHeight).multiply(this.spare).negate().add(inset).add(this.pad)
+    }
     if (this.cells && this.grid.x === cols && this.grid.y === rows) return
     this.grid.set(cols, rows)
     // Tiny type means a lot of cells: take fewer samples in each.
@@ -583,7 +711,9 @@ export class AsciiEngine {
 
   private draw(time: number, dt: number, backing: Backing) {
     const { offScreen } = this
-    const s = offScreen ? { ...this.getSettings(), ...offScreen.settings } : this.getSettings()
+    const shot = offScreen ? null : this._shot
+    let s = offScreen ? { ...this.getSettings(), ...offScreen.settings } : this.getSettings()
+    if (shot) s = { ...s, zoom: shot.zoom, panX: shot.x, panY: shot.y }
     this.dirty = false
     const atlas = this.syncAtlas(s)
     this.syncTargets(atlas)
@@ -592,7 +722,16 @@ export class AsciiEngine {
     const { x: cols, y: rows } = this.grid
 
     this.pose(s, phase, time)
-    this.frame(s, phase, (cols / rows) * (offScreen?.cellAspect ?? cw / ch))
+    if (shot) {
+      this.frame(s, phase, shot.width / shot.height)
+      // The camera is aimed at the shot. Widen its view to the spare cells around it.
+      const { width, height } = this.picture
+      this.camera.projectionMatrix.premultiply(
+        new Matrix4().makeScale(width / (cols * cw), height / (rows * ch), 1),
+      )
+    } else {
+      this.frame(s, phase, (cols / rows) * (offScreen?.cellAspect ?? cw / ch))
+    }
 
     const { renderer } = this
     renderer.setRenderTarget(this.gbuffer)
@@ -646,10 +785,6 @@ export class AsciiEngine {
     p.tColor.value = next.textures[1]
     p.tAtlas.value = atlas.atlas
     p.uCellSize.value.set(cw, ch)
-    p.uOrigin.value.set(
-      Math.floor((this.canvas.width - cols * cw) / 2),
-      Math.floor((this.canvas.height - rows * ch) / 2),
-    )
     p.uColumns.value = atlas.columns
     p.uPaperAlpha.value = backing === 'screen' ? 1 : 0
     p.uHardEdge.value = backing === 'cutout'
@@ -851,6 +986,21 @@ export class AsciiEngine {
     const snug = (height * high) / Math.max(wide, high)
     const aspect = Math.tan(Math.asin(Math.min(0.97, across / high))) / tan
     return { width: Math.round(snug * aspect), height: Math.round(snug) }
+  }
+
+  /** Zoom and position that fit the artwork between these margins of the shot, given as shares of it. */
+  fitShot({ top, right, bottom, left }: { top: number; right: number; bottom: number; left: number }) {
+    const s = this.getSettings()
+    const { width, height } = this._shot!
+    const { across, high } = this.extent(s)
+    const wide = across / Math.sin(Math.atan((Math.tan(rad(s.fov) / 2) * width) / height))
+    // At a zoom of 1 the larger of the two just fills the shot.
+    const most = Math.max(wide, high)
+    return {
+      zoom: Math.min(((1 - left - right) * most) / wide, ((1 - top - bottom) * most) / high),
+      x: left - right,
+      y: bottom - top,
+    }
   }
 
   private frame(s: Settings, phase: number, aspect: number) {

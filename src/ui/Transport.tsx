@@ -1,8 +1,10 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { copyLink, copyText, saveGif, saveHtml, savePng, saveText, saveVideo } from '../export'
-import { useSetting } from '../store'
+import { FORMATS, FORMAT_SCALE, mostRepeats, repeatsOf, seconds } from '../formats'
+import { patch, useSettings } from '../store'
 import { studio, useStudio } from '../studio'
-import { Segmented, Toggle } from './controls'
+import { Segmented, Select, Toggle } from './controls'
+import { FormatPicker } from './FormatBar'
 import { useDismiss } from './useDismiss'
 
 const EmbedDialog = lazy(() => import('./EmbedDialog'))
@@ -13,7 +15,7 @@ const EXPORTS: { label: string; detail: string; clear?: string; run: () => unkno
   { label: 'GIF', detail: 'Loops forever', clear: 'Loops forever, transparent', run: saveGif },
   { label: 'Animated HTML', detail: 'Real text, one file', clear: 'Real text, transparent', run: saveHtml },
   { label: 'Image', detail: 'PNG of this frame', clear: 'Transparent PNG of this frame', run: savePng },
-  { label: 'Video', detail: 'MP4, one seamless loop', clear: 'MP4, always has a background', run: saveVideo },
+  { label: 'Video', detail: 'MP4, loops seamlessly', clear: 'MP4, always has a background', run: saveVideo },
   { label: 'Text file', detail: 'This frame as .txt', run: saveText },
 ]
 
@@ -22,8 +24,8 @@ export function Transport({ panelOpen, onTogglePanel }: { panelOpen: boolean; on
   const exporting = useStudio('exporting')
   const cols = useStudio('cols')
   const rows = useStudio('rows')
-  const loop = useSetting('loop')
-  const background = useSetting('exportBackground')
+  const s = useSettings()
+  const { loop, exportBackground: background, format } = s
   const [open, setOpen] = useState(false)
   const [dialog, setDialog] = useState<'embed' | 'terminal' | null>(null)
   const close = useCallback(() => setOpen(false), [])
@@ -100,11 +102,32 @@ export function Transport({ panelOpen, onTogglePanel }: { panelOpen: boolean; on
             {open && (
               <div id="export-menu">
                 <div className="options">
+                  <FormatPicker />
+                  <p className="note">
+                    {format === 'window'
+                      ? 'The shape of this window'
+                      : `${FORMATS[format].width * FORMAT_SCALE} × ${FORMATS[format].height * FORMAT_SCALE}. ${FORMATS[format].use}`}
+                  </p>
                   <Toggle
                     k="exportBackground"
                     label="Background"
-                    hint="Off leaves out the background and trims to the artwork, ready to place on a site"
+                    hint={
+                      format === 'window'
+                        ? 'Off leaves out the background and trims to the artwork, ready to place on a site'
+                        : 'Off leaves out the background and keeps the size of the format'
+                    }
                   />
+                  <Select
+                    label="Video length"
+                    value={String(repeatsOf(s))}
+                    onChange={(v) => patch({ repeats: Number(v) })}
+                  >
+                    {Array.from({ length: mostRepeats(s) }, (_, i) => (
+                      <option key={i} value={i + 1}>
+                        {seconds(loop * (i + 1))}, {i ? `${i + 1} loops` : '1 loop'}
+                      </option>
+                    ))}
+                  </Select>
                   <Segmented
                     k="gifScale"
                     label="GIF size"

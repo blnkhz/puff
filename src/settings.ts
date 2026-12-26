@@ -123,6 +123,15 @@ export interface Settings {
 
   // Export
   exportBackground: boolean
+  /** Shape of videos, images and GIFs, see formats.ts */
+  format: 'window' | 'story' | 'portrait' | 'square' | 'wide'
+  /** Zoom and position inside that shape, apart from the camera's own */
+  shotZoom: number
+  shotX: number
+  shotY: number
+  guide: 'off' | 'tiktok' | 'reels' | 'stories'
+  /** Loops in one video */
+  repeats: number
   gifScale: '1' | '2'
   embedReact: 'follow' | 'drag' | 'none'
   embedIntro: boolean
@@ -237,6 +246,12 @@ export const DEFAULTS: Settings = {
   trails: 0,
 
   exportBackground: true,
+  format: 'window',
+  shotZoom: 1,
+  shotX: 0,
+  shotY: 0,
+  guide: 'off',
+  repeats: 1,
   gifScale: '1',
   embedReact: 'follow',
   embedIntro: true,
@@ -313,6 +328,10 @@ export const RANGES: Partial<Record<NumberKey, [min: number, max: number, step: 
   saturation: [0, 2.5, 0.01],
   shadowFade: [0, 1, 0.01],
   trails: [0, 2, 0.01],
+  shotZoom: [0.2, 6, 0.01],
+  shotX: [-1.5, 1.5, 0.01],
+  shotY: [-1.5, 1.5, 0.01],
+  repeats: [1, 20, 1],
   terminalCols: [20, 200, 1],
 }
 
@@ -325,6 +344,8 @@ const CHOICES = {
   match: ['shape', 'tone'],
   outline: ['off', 'over', 'only'],
   colorMode: ['solid', 'tone', 'vertical', 'source', 'iridescent'],
+  format: ['window', 'story', 'portrait', 'square', 'wide'],
+  guide: ['off', 'tiktok', 'reels', 'stories'],
   gifScale: ['1', '2'],
   puff: ['off', 'deflate', 'pop'],
   embedReact: ['follow', 'drag', 'none'],
@@ -374,6 +395,12 @@ export function sanitize(input: Record<string, unknown>): Partial<Settings> {
 /** How the next export is made, not part of the artwork, so undo and links leave these alone. */
 export const EXPORT_KEYS = [
   'exportBackground',
+  'format',
+  'shotZoom',
+  'shotX',
+  'shotY',
+  'guide',
+  'repeats',
   'gifScale',
   'embedReact',
   'embedIntro',

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { redo, undo, useSetting } from './store'
 import { studio, useStudio } from './studio'
+import { FormatBar, ShotOverlay } from './ui/FormatBar'
 import { Panel } from './ui/Panel'
 import { Stage } from './ui/Stage'
 import { Transport } from './ui/Transport'
@@ -86,7 +87,11 @@ export default function App() {
   return (
     <div className={panelOpen ? 'app' : 'app bare'}>
       <main>
-        <Stage />
+        <FormatBar />
+        <div className="view">
+          <Stage />
+          <ShotOverlay />
+        </div>
         <div className="messages" aria-live="polite">
           {busy && <p className="message">{busy}</p>}
           {notice && <p className="message">{notice}</p>}

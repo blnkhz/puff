@@ -29,7 +29,8 @@ export async function makeGif(
       fps,
       (i, count) => {
         const frame = engine.read(true)
-        if (!s.exportBackground) crop = extend(crop, toRows(frame))
+        // A format has a fixed size. Otherwise trim to the artwork.
+        if (!s.exportBackground && !engine.shot) crop = extend(crop, toRows(frame))
         const { cells, colors: rgba } = frame
         for (let o = 0; o < cells.length; o += 4) {
           if (cells[o] === 0) continue
@@ -45,9 +46,7 @@ export async function makeGif(
     if (!colors.size) throw new Error('There is nothing on screen to export')
 
     const { width: canvasWidth, height: canvasHeight } = engine.canvas
-    const rect = crop
-      ? engine.rectOf(crop)
-      : { x: 0, y: 0, width: canvasWidth, height: canvasHeight }
+    const rect = crop ? engine.rectOf(crop) : engine.picture
     const { width, height } = rect
     await encoder.send({
       type: 'start',

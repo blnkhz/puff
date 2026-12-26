@@ -3,12 +3,13 @@ import type { ExportControl } from '../studio'
 
 const MAX_WIDTH = 3840
 
-/** Encodes one loop frame by frame, so the file is smooth even if the preview isn't. */
+/** Encodes the loop frame by frame, so the file is smooth even if the preview isn't. */
 export async function makeVideo(
   engine: AsciiEngine,
   fps: number,
+  repeats: number,
   { signal, progress }: ExportControl,
-): Promise<Blob> {
+): Promise<{ blob: Blob; width: number; height: number }> {
   if (!('VideoEncoder' in window)) {
     throw new Error("This browser can't encode video. Chrome, Edge and recent Safari can.")
   }
@@ -16,9 +17,10 @@ export async function makeVideo(
     await import('mediabunny')
 
   // Video sizes must be even, and very wide canvases exceed what encoders accept.
-  const scale = Math.min(1, MAX_WIDTH / engine.canvas.width)
-  const width = Math.floor((engine.canvas.width * scale) / 2) * 2
-  const height = Math.floor((engine.canvas.height * scale) / 2) * 2
+  const { picture } = engine
+  const scale = Math.min(1, MAX_WIDTH / picture.width)
+  const width = Math.floor((picture.width * scale) / 2) * 2
+  const height = Math.floor((picture.height * scale) / 2) * 2
   const frame = new OffscreenCanvas(width, height)
   const ctx = frame.getContext('2d', { alpha: false })!
 
@@ -37,12 +39,12 @@ export async function makeVideo(
         await source.add(i / fps, 1 / fps)
         progress((i + 1) / count)
       },
-      { signal },
+      { signal, repeats },
     )
     await output.finalize()
   } catch (err) {
     await output.cancel().catch(() => {})
     throw err
   }
-  return new Blob([output.target.buffer!], { type: 'video/mp4' })
+  return { blob: new Blob([output.target.buffer!], { type: 'video/mp4' }), width, height }
 }

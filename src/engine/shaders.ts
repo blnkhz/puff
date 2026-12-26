@@ -24,6 +24,7 @@ uniform sampler2D tGlyphs;
 
 uniform ivec2 uSub;         // samples per cell
 uniform ivec2 uGrid;        // cells
+uniform ivec2 uSpare;       // of those, how many are outside the picture on each side
 uniform vec2 uCellPx;
 uniform int uRamp;
 uniform int uEdgeStart;
@@ -129,7 +130,9 @@ void main() {
   coverage /= perRegion * 6.0;
 
   vec4 prev = texelFetch(tPrev, cell, 0);
-  float noise = (hash(vec3(cell, uSeed)) - 0.5) * uShimmer + bayer(cell) * uDither * 0.4;
+  // Counted from the picture's corner, so it comes out the same with and without spare cells.
+  ivec2 place = cell - uSpare;
+  float noise = (hash(vec3(place, uSeed)) - 0.5) * uShimmer + bayer(place) * uDither * 0.4;
 
   float region[6];
   float tone = 0.0, peak = 0.0;
@@ -192,7 +195,7 @@ void main() {
   if (uColorMode == 1) {
     color = mix(uInk2, uInk, smoothstep(0.0, 1.0, tone));
   } else if (uColorMode == 2) {
-    color = mix(uInk2, uInk, (float(cell.y) + 0.5) / float(uGrid.y));
+    color = mix(uInk2, uInk, clamp((float(place.y) + 0.5) / float(uGrid.y - 2 * uSpare.y), 0.0, 1.0));
   } else if (uColorMode == 3) {
     color = toSrgb(albedo);
     float grey = dot(color, vec3(0.299, 0.587, 0.114));

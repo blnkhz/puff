@@ -7,6 +7,21 @@ import { studio } from '../studio'
 const wrap = (deg: number) => ((((deg + 180) % 360) + 360) % 360) - 180
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 
+/** Zooming and moving belong to the format while there is one, and to the camera otherwise. */
+function zoomBy(factor: number) {
+  const s = getSettings()
+  if (s.format === 'window') patch({ zoom: clamp(s.zoom * factor, 0.2, 6) })
+  else patch({ shotZoom: clamp(s.shotZoom * factor, 0.2, 6) })
+}
+function moveBy(dx: number, dy: number, el: HTMLElement) {
+  const s = getSettings()
+  const { width, height } = studio.state.shotBox ?? { width: el.clientWidth, height: el.clientHeight }
+  const x = (dx / width) * 2
+  const y = (-dy / height) * 2
+  if (s.format === 'window') patch({ panX: clamp(s.panX + x, -1.5, 1.5), panY: clamp(s.panY + y, -1.5, 1.5) })
+  else patch({ shotX: clamp(s.shotX + x, -1.5, 1.5), shotY: clamp(s.shotY + y, -1.5, 1.5) })
+}
+
 /** The artwork. Press to dent it, drag to orbit, shift- or right-drag to shift, wheel or pinch to zoom. */
 export function Stage() {
   const host = useRef<HTMLDivElement>(null)
@@ -61,13 +76,12 @@ export function Stage() {
       const s = getSettings()
       if (pointers.size === 2) {
         const now = spread()
-        if (pinch > 0) patch({ zoom: clamp((s.zoom * now) / pinch, 0.2, 6) })
+        if (pinch > 0) zoomBy(now / pinch)
         pinch = now
+        // Each finger brings half of the movement.
+        moveBy(dx / 2, dy / 2, el)
       } else if (e.shiftKey || e.buttons & 2) {
-        patch({
-          panX: clamp(s.panX + (dx / el.clientWidth) * 2, -1.5, 1.5),
-          panY: clamp(s.panY - (dy / el.clientHeight) * 2, -1.5, 1.5),
-        })
+        moveBy(dx, dy, el)
       } else {
         patch({ camAz: wrap(s.camAz - dx * 0.4), camEl: clamp(s.camEl + dy * 0.4, -89, 89) })
       }
@@ -81,12 +95,13 @@ export function Stage() {
     const wheel = (e: WheelEvent) => {
       e.preventDefault()
       const step = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY
-      patch({ zoom: clamp(getSettings().zoom * Math.exp(-step * (e.ctrlKey ? 0.01 : 0.0015)), 0.2, 6) })
+      zoomBy(Math.exp(-step * (e.ctrlKey ? 0.01 : 0.0015)))
     }
     const menu = (e: Event) => e.preventDefault()
     const recentre = (e: MouseEvent) => {
       // Two quick pokes aren't a request to move the camera.
       if (getSettings().squish && studio.engine?.pick(...spot(e))) return
+      if (getSettings().format !== 'window') return studio.fitShot()
       patch({
         camAz: DEFAULTS.camAz,
         camEl: DEFAULTS.camEl,

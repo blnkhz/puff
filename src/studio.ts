@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
-import { AsciiEngine } from './engine/AsciiEngine'
+import { AsciiEngine, type ShotBox } from './engine/AsciiEngine'
 import { MONO_FONTS, addFontFile, isFontFile, textFont, uploadedFonts } from './fonts'
+import { formatOf, guideOf } from './formats'
 import { DEFAULTS, EXPORT_KEYS, type Settings } from './settings'
 import { getSettings, open, patch, repair, subscribe } from './store'
 import { isLink, readLink, settingsFrom, unpackSvg } from './share'
@@ -31,6 +32,8 @@ export interface StudioState {
   clips: { name: string; duration: number }[]
   /** Whether what's on stage takes its colours from the palette */
   paintable: boolean
+  /** Where the picture that will be exported is on the stage. Null when that's all of it. */
+  shotBox: ShotBox | null
   cols: number
   rows: number
   fps: number
@@ -77,6 +80,7 @@ export class Studio {
     models: [],
     clips: [],
     paintable: true,
+    shotBox: null,
     cols: 0,
     rows: 0,
     fps: 0,
@@ -171,6 +175,10 @@ export class Studio {
       const s = this.state
       if (cols !== s.cols || rows !== s.rows || fps !== s.fps) this.set({ cols, rows, fps })
     }
+    engine.onShotBox = (shotBox) => {
+      if (JSON.stringify(shotBox) !== JSON.stringify(this.state.shotBox)) this.set({ shotBox })
+    }
+    this.syncShot()
     this.inflater = new InflateClient()
     this.sourceKey = ''
 
@@ -178,6 +186,7 @@ export class Studio {
     const unsubscribe = subscribe(() => {
       const s = getSettings()
       engine.invalidate()
+      this.syncShot()
       if (
         this.flat &&
         (s.inflate !== previous.inflate || s.depth !== previous.depth || s.profile !== previous.profile)
@@ -199,6 +208,23 @@ export class Studio {
       engine.dispose()
       this.engine = null
     }
+  }
+
+  /** Frames the stage for the chosen format. */
+  syncShot() {
+    const { engine } = this
+    if (!engine || this.state.exporting) return
+    const s = getSettings()
+    const format = formatOf(s)
+    const shot = format && { width: format.width, height: format.height, zoom: s.shotZoom, x: s.shotX, y: s.shotY }
+    if (JSON.stringify(shot) !== JSON.stringify(engine.shot)) engine.shot = shot
+  }
+
+  /** Fits the artwork in the format, inside the guides if they're on. */
+  fitShot = () => {
+    if (!this.engine?.shot) return
+    const { zoom, x, y } = this.engine.fitShot(guideOf(getSettings()) ?? { top: 0, right: 0, bottom: 0, left: 0 })
+    patch({ shotZoom: zoom, shotX: x, shotY: y })
   }
 
   togglePlaying = () => this.setPlaying(!this.state.playing)
@@ -237,6 +263,7 @@ export class Studio {
     } finally {
       this.abort = null
       this.set({ exporting: null })
+      this.syncShot()
     }
   }
 

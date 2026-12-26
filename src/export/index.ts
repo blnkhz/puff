@@ -1,3 +1,4 @@
+import { repeatsOf, seconds } from '../formats'
 import { getSettings } from '../store'
 import { makeLink } from '../share'
 import { studio, type Upload } from '../studio'
@@ -78,21 +79,19 @@ export function savePng() {
   const engine = studio.engine
   if (!engine) return
   const done = (blob: Blob | null) => (blob ? save(blob, `${baseName()}.png`) : studio.fail("Couldn't make the PNG"))
-  if (getSettings().exportBackground) {
-    engine.snapshot((canvas) => canvas.toBlob(done, 'image/png'))
-    return
-  }
-  // Without a background there is no frame to respect, so trim to the artwork.
+  const { exportBackground } = getSettings()
   engine.snapshot((canvas) => {
-    const crop = extend(null, toRows(engine.read()))
-    if (!crop) return studio.fail('There is nothing on screen to save')
-    const { x, y, width, height } = engine.rectOf(crop)
+    // Without a background or a format there is no frame to respect, so trim to the artwork.
+    const trim = !exportBackground && !engine.shot
+    const crop = trim ? extend(null, toRows(engine.read())) : null
+    if (trim && !crop) return studio.fail('There is nothing on screen to save')
+    const { x, y, width, height } = crop ? engine.rectOf(crop) : engine.picture
     const out = document.createElement('canvas')
     out.width = width
     out.height = height
     out.getContext('2d')!.drawImage(canvas, -x, -(canvas.height - y - height))
     out.toBlob(done, 'image/png')
-  }, 'clear')
+  }, exportBackground ? 'screen' : 'clear')
 }
 
 export const saveGif = () =>
@@ -116,7 +115,9 @@ export const saveHtml = () =>
 export const saveVideo = () =>
   studio.export('Making video', async (engine, control) => {
     const { makeVideo } = await import('./video')
-    const blob = await makeVideo(engine, getSettings().fps, control)
+    const s = getSettings()
+    const repeats = repeatsOf(s)
+    const { blob, width, height } = await makeVideo(engine, s.fps, repeats, control)
     save(blob, `${baseName()}.mp4`)
-    return `Saved video, ${size(blob.size)}`
+    return `Saved video, ${width} × ${height}, ${seconds(s.loop * repeats)}, ${size(blob.size)}`
   })

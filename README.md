@@ -69,6 +69,19 @@ a site. GIF has no partial transparency, so its characters get hard edges; PNG a
 
 Every motion setting completes a whole number of cycles per loop, so GIF, video and HTML repeat without a jump.
 
+### Formats
+
+Pick 9:16, 4:5, 1:1 or 16:9 in the Export menu and a frame appears on the stage. What's inside it is what gets
+saved, at 1080 × 1920, 1080 × 1350, 1080 × 1080 or 1920 × 1080 (GIF at 1× is half that). Scroll, pinch or
+shift-drag to frame the piece. That zoom and position belong to the format: the normal view, links and embeds
+don't change. With the background off, the file keeps the size of the format instead of being trimmed.
+
+For 9:16, **Keep clear for** marks where TikTok, Reels and Stories put their own buttons and captions, and **Fit**
+places the artwork clear of them. The guides are never in the file. Their sizes are in `GUIDES` in
+`src/formats.ts`; they're rounded from published guides, which don't fully agree, so check a test post.
+
+**Video length** repeats the loop, up to a minute.
+
 ## Embedding
 
 **Live embed** in the Export menu has two ways to put a piece on a site:
