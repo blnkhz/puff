@@ -39,6 +39,8 @@ main { position: relative; display: grid; grid-template: minmax(0, 1fr) auto / m
 .stage canvas { display: block; width: 100%; height: 100%; }
 
 .panel {
+  /* Contains the hidden radio inputs, which would otherwise make the whole page scroll. */
+  position: relative;
   overflow-y: auto;
   overscroll-behavior: contain;
   border-left: 1px solid var(--line);
