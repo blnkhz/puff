@@ -36,7 +36,7 @@ export function FormatBar() {
       {s.format === 'story' && (
         <Segmented
           k="guide"
-          label="Keep clear for"
+          label="Safe zone"
           options={[
             { value: 'off', label: 'Off' },
             ...Object.entries(GUIDES).map(([value, g]) => ({ value: value as keyof typeof GUIDES, label: g.label })),

@@ -19,6 +19,18 @@ function About() {
         Surprise me until something good happens.
       </p>
       <p>
+        When you like what you see, Export saves it as a GIF, a video, an image, a web page or plain text. It can also go live
+        on your site or play in a terminal.
+      </p>
+      <p>
+        Every animation is a seamless loop. For videos, pick 9:16 for TikTok, Reels, Shorts and Stories, 4:5 for Instagram and
+        Facebook, 1:1 for any feed, or 16:9 for YouTube.
+      </p>
+      <p>
+        9:16 also has a Safe zone setting for TikTok, Reels and Stories. It shows roughly where the app&rsquo;s buttons and
+        captions go, and Fit moves your piece out of their way.
+      </p>
+      <p>
         Made by <Out href="https://blnkhz.me">blnkhz</Out> with three.js.
       </p>
     </>

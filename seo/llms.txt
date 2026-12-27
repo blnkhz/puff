@@ -29,17 +29,30 @@ What sets it apart is that it goes from doodle to 3D to ASCII on one page. That 
 ## What comes out
 
 - GIF, with or without a background
-- MP4 video and PNG images, at the window's shape or in 9:16, 4:5, 1:1 and 16:9
+- MP4 video and PNG images, at the window's shape or sized for social media (see below)
 - Animated HTML made of real text, and plain text
 - Live embed for a website: a single JavaScript file that defines a web component, or an iframe
 - Terminal: a shell script, a Node module or an asciinema recording
 - A link that opens the same piece again, with the artwork in the link itself
 
+## Sizes for social media
+
+Every animation is a seamless loop, and a video can repeat it for up to a minute. MP4, PNG and GIF all come in these sizes, and GIFs also at half of them:
+
+- 1080 × 1920 (9:16): TikTok, Instagram Reels, YouTube Shorts and Stories
+- 1080 × 1350 (4:5): Instagram and Facebook feeds
+- 1080 × 1080 (1:1): any feed
+- 1920 × 1080 (16:9): YouTube, X and presentations
+
+There are optional safe zone guides for TikTok, Reels and Stories. They mark roughly the part of a 9:16 video that the app's own buttons and captions won't cover, and the Fit button places the artwork inside it. The guides are never in the file.
+
+Videos have no sound.
+
 ## Good for
 
 - Animated ASCII art for a website, portfolio or README (GitHub READMEs can show the GIF)
 - ASCII logos and text for a command-line tool
-- Loops for social posts
+- Looping videos for TikTok, Reels, Shorts and other social posts
 - Turning a drawing or an SVG logo into something 3D without a 3D program
 
 ## What it doesn't do

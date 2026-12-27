@@ -111,9 +111,9 @@ saved, at 1080 × 1920, 1080 × 1350, 1080 × 1080 or 1920 × 1080 (GIF at 1× i
 shift-drag to frame the piece. That zoom and position belong to the format: the normal view, links and embeds
 don't change. With the background off, the file keeps the size of the format instead of being trimmed.
 
-For 9:16, **Keep clear for** marks where TikTok, Reels and Stories put their own buttons and captions, and **Fit**
-places the artwork clear of them. The guides are never in the file. Their sizes are in `GUIDES` in
-`src/formats.ts`; they're rounded from published guides, which don't fully agree, so check a test post.
+For 9:16, **Safe zone** shows where TikTok, Reels and Stories put their own buttons and captions, and **Fit** places
+the artwork clear of them. The guides are never in the file. Their sizes are in `GUIDES` in `src/formats.ts`;
+they're rounded from published guides, which don't fully agree, so check a test post.
 
 **Video length** repeats the loop, up to a minute.
 
