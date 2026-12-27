@@ -157,6 +157,21 @@ the app says so. Opening a link doesn't touch your saved settings until you chan
 `src/baseline.v1.json` is what links are measured against. Leave it alone when changing defaults, or links that
 are already out there will change too. The same goes for the character set names in `src/looks.ts`.
 
+## Search and link previews
+
+The site's address is `homepage` in `package.json`. The build puts it wherever `%SITE%` stands in `index.html` and
+`seo/`, so changing it there changes the canonical link, previews, sitemap and the rest.
+
+- `index.html` has the title, description, preview tags and structured data, plus a plain introduction to puff. The app
+  replaces the introduction when it starts. It stays for browsers without WebGL 2 and crawlers that don't run scripts.
+- `seo/robots.txt` lets every crawler in, AI ones included. `seo/llms.txt` sums puff up for AI assistants, including
+  what it doesn't do. Update it, the introduction and `featureList` when features change.
+- `public/og-image.png` is the preview for every link. A shared piece lives after the `#`, which servers never see, so
+  links to pieces can't have previews of their own.
+
+When publishing, don't turn on the "single-page application" setting for missing pages. puff has one address, and
+that setting would answer every wrong one with a copy of it.
+
 ## Privacy
 
 There is no backend. Files are opened in the browser and never uploaded, and the latest work is kept in local storage.

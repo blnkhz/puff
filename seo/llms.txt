@@ -1,0 +1,49 @@
+# puff
+
+> puff is a free ASCII animation generator that runs in the web browser. It inflates text, doodles and SVGs into 3D balloons, or takes a 3D model, and plays the result as animated 3D ASCII art that can be saved as a GIF, video, web embed or terminal script. No account, no uploads.
+
+What sets it apart is that it goes from doodle to 3D to ASCII on one page. That usually takes a drawing app, a 3D program and an ASCII converter. In puff the drawing, the balloon and the characters all stay editable, and every change shows right away.
+
+- Address: %SITE%/
+- Price: free, with no account
+- Runs in: any current browser with WebGL 2. Video export also needs WebCodecs.
+- Privacy: there is no backend. Files are opened in the browser and never uploaded.
+- Made by: blnkhz (https://blnkhz.me)
+
+## What goes in
+
+- Text, in ten typefaces or an uploaded font. Several lines and emoji work.
+- Doodles drawn on the page, with an adjustable brush, live mirroring and up to 12 copies around the middle. Smoothing, noise, fill and outlines can be changed afterwards.
+- SVG files or pasted SVG code, and the shapes in PNG, JPG and WebP images.
+- 3D models: GLB, glTF, OBJ, STL, PLY and FBX, including skinned animation.
+
+## What can be changed
+
+- Inflation: how puffy it is, its thickness, seams and noise.
+- Motion: spin, swing, tumble, bob, breathe, twist and wave; inflating in and out; popping; letter by letter. Everything loops without a jump.
+- Camera angle and zoom, light direction, contrast and brightness.
+- Characters: ready-made sets or your own, typeface, size and spacing.
+- Color: one color, a gradient at any angle, tones, or full color with a custom palette. The background can be left out.
+- Eight ready-made looks, and a Surprise me button.
+
+## What comes out
+
+- GIF, with or without a background
+- MP4 video and PNG images, at the window's shape or in 9:16, 4:5, 1:1 and 16:9
+- Animated HTML made of real text, and plain text
+- Live embed for a website: a single JavaScript file that defines a web component, or an iframe
+- Terminal: a shell script, a Node module or an asciinema recording
+- A link that opens the same piece again, with the artwork in the link itself
+
+## Good for
+
+- Animated ASCII art for a website, portfolio or README (GitHub READMEs can show the GIF)
+- ASCII logos and text for a command-line tool
+- Loops for social posts
+- Turning a drawing or an SVG logo into something 3D without a 3D program
+
+## What it doesn't do
+
+- It isn't a photo or video to ASCII converter. Images are used for their shape, which is then inflated.
+- It doesn't save 3D files, so it won't make an STL or GLB for printing or for a 3D program.
+- It doesn't use AI to make models. Shapes are inflated from their outline.

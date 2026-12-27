@@ -2,13 +2,139 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Inflate text and SVGs, or load a 3D model, and play it back as animated ASCII." />
-    <title>puff</title>
+    <title>puff: ASCII animation generator for text, doodles and 3D</title>
+    <meta name="description" content="Draw a doodle, type a word or drop in an SVG or 3D model. puff turns it into animated 3D ASCII art for GIF, video, web or terminal. Free, no sign-up." />
+    <link rel="canonical" href="%SITE%/" />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="author" content="blnkhz" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="puff" />
+    <meta property="og:url" content="%SITE%/" />
+    <meta property="og:title" content="puff: doodle it, inflate it, turn it into ASCII" />
+    <meta property="og:description" content="Turns text, doodles, SVGs and 3D models into animated ASCII art, right in the browser. Save a GIF, a video, a live embed or a terminal script. Free, no sign-up." />
+    <meta property="og:image" content="%SITE%/og-image.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="The word puff going through three stages: the p is a drawn line, the u a pink balloon, and the two fs are made of ASCII characters" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "%SITE%/#site",
+            "url": "%SITE%/",
+            "name": "puff",
+            "alternateName": "puff ASCII animation generator",
+            "inLanguage": "en",
+            "publisher": { "@id": "https://blnkhz.me/#person" }
+          },
+          {
+            "@type": "WebApplication",
+            "@id": "%SITE%/#app",
+            "url": "%SITE%/",
+            "name": "puff",
+            "description": "A free ASCII animation generator that runs in the browser. It inflates text, doodles and SVGs into 3D balloons, or takes a 3D model, and draws them as animated ASCII art.",
+            "applicationCategory": "DesignApplication",
+            "operatingSystem": "Any",
+            "browserRequirements": "Requires JavaScript and WebGL 2",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+            "image": "%SITE%/og-image.png",
+            "featureList": [
+              "Text to animated 3D ASCII art, in built-in or uploaded fonts",
+              "Doodle pad with live mirroring and up to 12 copies around the middle",
+              "SVG, PNG, JPG and WebP shapes inflated into 3D",
+              "3D models: GLB, glTF, OBJ, STL, PLY and FBX",
+              "Adjustable camera, lighting, characters, font, colors and gradients",
+              "Export to GIF, transparent GIF, MP4, PNG, animated HTML and plain text",
+              "Live embed as a web component or an iframe",
+              "Terminal export as a shell script, a Node module or an asciinema recording",
+              "Social formats: 9:16, 4:5, 1:1 and 16:9"
+            ],
+            "creator": { "@id": "https://blnkhz.me/#person" }
+          },
+          { "@type": "Person", "@id": "https://blnkhz.me/#person", "name": "blnkhz", "url": "https://blnkhz.me/" }
+        ]
+      }
+    </script>
+
+    <style>
+      /* Only for the introduction below, so it looks right before the app's own styles are in. */
+      .intro {
+        min-height: 100%;
+        box-sizing: border-box;
+        padding: clamp(24px, 6vw, 72px);
+        color: #ffc2dd;
+        background: #2417b8;
+        font: 500 17px/1.5 'Familjen Grotesk Variable', system-ui, sans-serif;
+        animation: intro 0.3s 1.2s backwards;
+      }
+      .intro.stays { animation: none; }
+      .intro > * { max-width: 62ch; margin: 0 0 1em; }
+      .intro h1 { font-size: 40px; line-height: 1.1; }
+      .intro h2 { margin-top: 1.6em; font-size: 20px; }
+      .intro ul { padding-left: 1.2em; list-style: disc; }
+      .intro a { color: inherit; }
+      .intro .cannot { max-width: 62ch; box-sizing: border-box; padding: 12px 16px; border: 1.5px solid; border-radius: 10px; }
+      @keyframes intro { from { opacity: 0; } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- What puff is, in plain HTML. The app takes its place as soon as it starts. It stays for visitors
+           whose browser can't run puff, and for crawlers that don't run scripts. -->
+      <div class="intro">
+        <h1>puff</h1>
+        <p>
+          puff is a free ASCII animation generator that runs in your browser. Type a word, draw a doodle or drop in an SVG,
+          and it inflates into a 3D balloon made of ASCII characters. 3D models work too.
+        </p>
+        <p class="cannot" hidden>puff needs WebGL 2, and it isn&rsquo;t available in this browser. A current version of Chrome, Edge, Firefox or Safari should have it.</p>
+        <noscript><p class="cannot">puff needs JavaScript, and it&rsquo;s turned off in this browser.</p></noscript>
+
+        <h2>From doodle to 3D to ASCII, on one page</h2>
+        <p>
+          That&rsquo;s usually three jobs: a drawing app, a 3D program and an ASCII converter. puff does all three at once, so
+          you can change the drawing, the balloon or the characters at any point and see the result right away.
+        </p>
+
+        <h2>What goes in</h2>
+        <ul>
+          <li>Text, in one of the built-in typefaces or your own font</li>
+          <li>Doodles, drawn on the page with mirroring and up to 12 copies around the middle</li>
+          <li>SVG files, and the shapes in PNG, JPG and WebP images</li>
+          <li>3D models: GLB, glTF, OBJ, STL, PLY and FBX</li>
+        </ul>
+
+        <h2>What you can change</h2>
+        <p>
+          The camera, lighting, contrast, characters, font, size, colors and gradients, how puffy it gets, and how it moves:
+          spin, swing, inflate, pop, or letter by letter.
+        </p>
+
+        <h2>What comes out</h2>
+        <ul>
+          <li>GIF, with or without a background</li>
+          <li>MP4 video and PNG images, also in 9:16, 4:5, 1:1 and 16:9</li>
+          <li>Animated HTML, plain text, or a live embed for your site</li>
+          <li>A script that plays the animation in a terminal</li>
+        </ul>
+
+        <h2>Good to know</h2>
+        <p>
+          It&rsquo;s free and there&rsquo;s no account. Your files stay in your browser, because puff has no backend to send them
+          to. Made by <a href="https://blnkhz.me">blnkhz</a>.
+        </p>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

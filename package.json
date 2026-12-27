@@ -2,6 +2,7 @@
   "name": "puff",
   "private": true,
   "version": "0.0.0",
+  "homepage": "https://puff.blnkhz.me",
   "type": "module",
   "scripts": {
     "dev": "vite",

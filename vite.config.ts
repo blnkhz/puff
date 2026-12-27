@@ -1,4 +1,5 @@
 import react from '@vitejs/plugin-react'
+import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { build, defineConfig, type Plugin } from 'vite'
 
@@ -61,9 +62,35 @@ function embedPlayer(): Plugin {
   }
 }
 
+/**
+ * Puts the site's address, "homepage" in package.json, wherever %SITE% stands in index.html
+ * and in the files for search engines and AI assistants in seo/.
+ */
+function siteFiles(): Plugin {
+  const files = { 'robots.txt': 'text/plain', 'sitemap.xml': 'application/xml', 'llms.txt': 'text/plain' }
+  const site = new URL(JSON.parse(readFileSync(path('package.json'), 'utf8')).homepage).origin
+  const fill = (text: string) => text.replaceAll('%SITE%', site)
+  const read = (name: string) => fill(readFileSync(path(`seo/${name}`), 'utf8'))
+  return {
+    name: 'site-files',
+    transformIndexHtml: { order: 'pre', handler: fill },
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const name = (req.url ?? '').split('?')[0].slice(1)
+        if (!Object.hasOwn(files, name)) return next()
+        res.setHeader('Content-Type', `${files[name as keyof typeof files]}; charset=utf-8`)
+        res.end(read(name))
+      })
+    },
+    generateBundle() {
+      for (const fileName of Object.keys(files)) this.emitFile({ type: 'asset', fileName, source: read(fileName) })
+    },
+  }
+}
+
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), embedPlayer()],
+  plugins: [react(), embedPlayer(), siteFiles()],
   define: { __MODEL_FILES__: 'true' },
   build: { rolldownOptions: { input: [path('index.html'), path('embed.html')] } },
 })
