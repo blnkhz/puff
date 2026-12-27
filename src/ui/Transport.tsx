@@ -12,7 +12,7 @@ const TerminalDialog = lazy(() => import('./TerminalDialog'))
 
 /** `clear` replaces the description while the background is switched off. */
 const EXPORTS: { label: string; detail: string; clear?: string; run: () => unknown }[] = [
-  { label: 'GIF', detail: 'Loops forever, smallest with crisp edges', clear: 'Loops forever, transparent', run: saveGif },
+  { label: 'GIF', detail: 'Loops forever', clear: 'Loops forever, transparent', run: saveGif },
   { label: 'Animated HTML', detail: 'Real text, one file', clear: 'Real text, transparent', run: saveHtml },
   { label: 'Image', detail: 'PNG of this frame', clear: 'Transparent PNG of this frame', run: savePng },
   { label: 'Video', detail: 'MP4, loops seamlessly', clear: 'MP4, always has a background', run: saveVideo },
@@ -136,15 +136,23 @@ export function Transport({ panelOpen, onTogglePanel }: { panelOpen: boolean; on
                       { value: '2', label: '2×' },
                     ]}
                   />
-                  {background && (
-                    <Segmented
-                      k="gifEdges"
-                      label="GIF edges"
-                      options={[
-                        { value: 'smooth', label: 'Smooth' },
-                        { value: 'crisp', label: 'Crisp' },
-                      ]}
-                    />
+                  {background ? (
+                    <>
+                      <Segmented
+                        k="gifEdges"
+                        label="GIF edges"
+                        options={[
+                          { value: 'smooth', label: 'Smooth' },
+                          { value: 'crisp', label: 'Crisp' },
+                        ]}
+                      />
+                      <p className="note">
+                        Smooth blends the edges of characters. Crisp doesn&rsquo;t: a bit rougher, but the file is about a
+                        quarter smaller.
+                      </p>
+                    </>
+                  ) : (
+                    <p className="note">Transparent GIFs always have crisp edges.</p>
                   )}
                 </div>
                 <ul>

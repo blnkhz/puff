@@ -52,9 +52,11 @@ main { position: relative; display: flex; flex-direction: column; min-width: 0; 
 }
 .panel > header { display: flex; align-items: baseline; justify-content: space-between; padding: 16px 0 12px; }
 h1 { font: 400 26px/1 'Bagel Fat One', var(--ui); }
-.credit { margin: 0 auto 0 10px; color: var(--muted); font-size: 13px; }
+.credit { margin: 0 0 0 10px; color: var(--muted); font-size: 13px; }
 .credit a { color: inherit; text-underline-offset: 3px; }
 .credit a:hover { color: var(--ink); }
+.info { position: relative; top: 3px; display: grid; align-self: center; margin: 0 auto 0 1px; padding: 6px; border: 0; background: none; color: var(--muted); }
+.info:hover { color: var(--ink); }
 
 .actions { display: flex; gap: 6px; padding-bottom: 16px; }
 .actions .chip { padding: 6px 14px; }
@@ -326,6 +328,10 @@ input[type='color']::-webkit-color-swatch { border: 0; }
   color: var(--ink);
   overscroll-behavior: contain;
 }
+.dialog.small { width: min(400px, calc(100vw - 28px)); }
+.info-text { display: grid; gap: 10px; }
+.info-text a { color: inherit; text-underline-offset: 3px; }
+.dialog.small .reset { justify-self: start; }
 .dialog::backdrop { background: color-mix(in srgb, var(--paper) 55%, transparent); }
 .dialog > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 16px 20px 20px; }
 .dialog header { display: flex; align-items: center; justify-content: space-between; }

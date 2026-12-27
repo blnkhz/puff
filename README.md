@@ -157,6 +157,12 @@ the app says so. Opening a link doesn't touch your saved settings until you chan
 `src/baseline.v1.json` is what links are measured against. Leave it alone when changing defaults, or links that
 are already out there will change too. The same goes for the character set names in `src/looks.ts`.
 
+## Privacy
+
+There is no backend. Files are opened in the browser and never uploaded, and the latest work is kept in local storage.
+The Privacy text, behind the info icon next to the title, also says that Cloudflare hosts the site and that its Web
+Analytics counts visits. It's in `src/ui/InfoDialog.tsx`, so change it there if either stops being true.
+
 ## How it works
 
 1. **Inflate** (`src/source`). Text and SVG are drawn to a canvas, so anything the browser can draw will work.

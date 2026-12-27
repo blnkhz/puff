@@ -22,12 +22,14 @@ import {
   TextField,
   Toggle,
 } from './controls'
+import { InfoDialog } from './InfoDialog'
 import { LightPad } from './LightPad'
 
 const FONT_ACCEPT = '.ttf,.otf,.woff,.woff2'
 
 export function Panel() {
   const source = useSetting('source')
+  const [info, setInfo] = useState(false)
   return (
     <aside className="panel" aria-label="Settings">
       <header>
@@ -38,6 +40,13 @@ export function Panel() {
             blnkhz
           </a>
         </p>
+        <button type="button" className="info" aria-label="About puff" title="About puff" onClick={() => setInfo(true)}>
+          <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
+            <circle cx="10" cy="10" r="8" />
+            <path d="M10 9.2v4.6M10 6.2v.01" />
+          </svg>
+        </button>
+        {info && <InfoDialog onClose={() => setInfo(false)} />}
         <button type="button" className="reset" onClick={() => patch(DEFAULTS, true)}>
           Reset all
         </button>
