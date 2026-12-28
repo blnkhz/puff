@@ -4,9 +4,9 @@
 
 ![A doodle of two mirrored flames is drawn in puff, fills in, and becomes 3D ASCII art. Then its colors and characters are changed and it's turned around.](docs/puff.gif)
 
-`puff` turns a doodle, some text, an SVG or a 3D model into animated ASCII in the browser: https://puff.blnkhz.me
+`puff` turns a doodle, text, SVG and 3D models into animated ASCII in the browser: https://puff.blnkhz.me
 
-I made it to replace a workflow. I used to smooth and inflate a doodle in Illustrator, move it to Blender for an ASCII
+I made it to replace a workflow. I used to smooth and inflate doodles in Illustrator, move it to Blender for an ASCII
 shader, then render the animation. `puff` does all of that on one page. Everything except 3D models is inflated into a
 balloon first.
 
