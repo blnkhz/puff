@@ -117,6 +117,13 @@ they're rounded from published guides, which don't fully agree, so check a test 
 
 **Video length** repeats the loop, up to a minute.
 
+## Examples page
+
+`ascii-animation.html` is served at `/ascii-animation`: pieces made in puff, each with a GIF and a link that opens it in
+puff. It's plain HTML, styled by `src/gallery.css`. To add or replace a piece, make it in puff, pick 1:1 and *Crisp*
+in the Export menu, save the GIF to `public/gallery` and paste what **Copy link** gives into the page, without the
+address. The PNG next to each GIF is its first frame, for visitors who ask for less motion.
+
 ## Embedding
 
 **Live embed** in the Export menu has two ways to put a piece on a site:

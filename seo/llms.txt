@@ -5,6 +5,7 @@
 What sets it apart is that it goes from doodle to 3D to ASCII on one page. That usually takes a drawing app, a 3D program and an ASCII converter. In puff the drawing, the balloon and the characters all stay editable, and every change shows right away.
 
 - Address: %SITE%/
+- Examples: %SITE%/ascii-animation has animations made in puff, each with a link that opens it in puff for editing
 - Price: free, with no account
 - Runs in: any current browser with WebGL 2. Video export also needs WebCodecs.
 - Privacy: there is no backend. Files are opened in the browser and never uploaded.
@@ -28,8 +29,8 @@ What sets it apart is that it goes from doodle to 3D to ASCII on one page. That 
 
 ## What comes out
 
-- GIF, with or without a background
-- MP4 video and PNG images, at the window's shape or sized for social media (see below)
+- GIF, with a background or transparent
+- MP4 video and PNG images, at the window's shape or sized for social media (see below). PNGs can be transparent too; videos always have a background.
 - Animated HTML made of real text, and plain text
 - Live embed for a website: a single JavaScript file that defines a web component, or an iframe
 - Terminal: a shell script, a Node module or an asciinema recording
@@ -51,6 +52,7 @@ Videos have no sound.
 ## Good for
 
 - Animated ASCII art for a website, portfolio or README (GitHub READMEs can show the GIF)
+- Transparent GIFs of text, doodles and logos, to place on a page or over other artwork
 - ASCII logos and text for a command-line tool
 - Looping videos for TikTok, Reels, Shorts and other social posts
 - Turning a drawing or an SVG logo into something 3D without a 3D program
@@ -58,5 +60,6 @@ Videos have no sound.
 ## What it doesn't do
 
 - It isn't a photo or video to ASCII converter. Images are used for their shape, which is then inflated.
+- It doesn't remove the background from a GIF you already have. Its transparent GIFs are of pieces made in puff.
 - It doesn't save 3D files, so it won't make an STL or GLB for printing or for a 3D program.
 - It doesn't use AI to make models. Shapes are inflated from their outline.

@@ -16,11 +16,11 @@ function About() {
       </p>
       <p>
         Drag the artwork to turn it, scroll to zoom, and press Space to play or pause. If the settings are a bit much, press
-        Surprise me until something good happens.
+        Surprise me until something good happens, or start from one of <Out href="/ascii-animation">these examples</Out>.
       </p>
       <p>
-        When you like what you see, Export saves it as a GIF, a video, an image, a web page or plain text. It can also go live
-        on your site or play in a terminal.
+        When you like what you see, Export saves it as a GIF, a video, an image, a web page or plain text. Turn
+        off Background there if you want a transparent GIF or image. It can also go live on your site or play in a terminal.
       </p>
       <p>
         Every animation is a seamless loop. For videos, pick 9:16 for TikTok, Reels, Shorts and Stories, 4:5 for Instagram and
