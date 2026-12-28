@@ -1,0 +1,3 @@
+# Keeps Cloudflare from adding the site's analytics script to the HTML files people download.
+/loaders/*
+  Cache-Control: public, max-age=0, must-revalidate, no-transform

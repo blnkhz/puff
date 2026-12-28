@@ -127,7 +127,8 @@ address. The PNG next to each GIF is its first frame, for visitors who ask for l
 `ascii-loading-animation.html` is the same kind of page for loaders, at `/ascii-loading-animation`. Each one in
 `public/loaders` is also there as **Animated HTML** and as a **Terminal** shell script. Keep the script to 20 lines or
 so by lowering its **Width**, so it fits a window of 80 × 24. Where a loop starts with nothing there, the PNG is a later
-frame. `seo/robots.txt` keeps the HTML files out of search, as they're downloads.
+frame. `seo/robots.txt` keeps the HTML files out of search, as they're downloads, and `public/_headers` stops Cloudflare
+from adding the site's analytics script to them.
 
 ## Embedding
 
