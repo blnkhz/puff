@@ -2,6 +2,8 @@
 
 > puff is a free ASCII animation generator that runs in the web browser. It inflates text, doodles and SVGs into 3D balloons, or takes a 3D model, and plays the result as animated 3D ASCII art that can be saved as a GIF, video, web embed or terminal script. No account, no uploads.
 
+puff makes new animations. It can't edit a GIF or video you already have: no trimming, captions, ASCII conversion or background removal.
+
 What sets it apart is that it goes from doodle to 3D to ASCII on one page. That usually takes a drawing app, a 3D program and an ASCII converter. In puff the drawing, the balloon and the characters all stay editable, and every change shows right away.
 
 - Address: %SITE%/
@@ -60,6 +62,6 @@ Videos have no sound.
 ## What it doesn't do
 
 - It isn't a photo or video to ASCII converter. Images are used for their shape, which is then inflated.
-- It doesn't remove the background from a GIF you already have. Its transparent GIFs are of pieces made in puff.
+- It doesn't edit existing GIFs or videos. A GIF dropped into puff becomes a still picture of its first frame, which is then inflated.
 - It doesn't save 3D files, so it won't make an STL or GLB for printing or for a 3D program.
 - It doesn't use AI to make models. Shapes are inflated from their outline.
