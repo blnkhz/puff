@@ -126,9 +126,14 @@ address. The PNG next to each GIF is its first frame, for visitors who ask for l
 
 `ascii-loading-animation.html` is the same kind of page for loaders, at `/ascii-loading-animation`. Each one in
 `public/loaders` is also there as **Animated HTML** and as a **Terminal** shell script. Keep the script to 20 lines or
-so by lowering its **Width**, so it fits a window of 80 × 24. Where a loop starts with nothing there, the PNG is a later
+so by lowering its **Width**, so it fits a window of 80 × 24, and set its **Colors** to 256 for older terminals. Where a loop starts with nothing there, the PNG is a later
 frame. `seo/robots.txt` keeps the HTML files out of search, as they're downloads, and `public/_headers` stops Cloudflare
 from adding the site's analytics script to them.
+
+`terminal-ascii-art.html`, at `/terminal-ascii-art`, has pieces for the terminal. Each one in `public/terminal` is there
+as a shell script and one frame in 256 colors, which every terminal can show, and as a Node module, which picks its own.
+They're at most 40 × 20 characters, have no background and use colors that can be read on black and on white. The GIFs
+show the terminal's version, drawn at 12 × 24 pixels a character, so they don't come out of the Export menu.
 
 ## Embedding
 

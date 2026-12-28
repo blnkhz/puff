@@ -3,4 +3,5 @@
   <url><loc>%SITE%/</loc></url>
   <url><loc>%SITE%/ascii-animation</loc></url>
   <url><loc>%SITE%/ascii-loading-animation</loc></url>
+  <url><loc>%SITE%/terminal-ascii-art</loc></url>
 </urlset>

@@ -9,6 +9,7 @@ What sets it apart is that it goes from doodle to 3D to ASCII on one page. That 
 - Address: %SITE%/
 - Examples: %SITE%/ascii-animation has animations made in puff, each with a link that opens it in puff for editing
 - Loaders: %SITE%/ascii-loading-animation has eight ASCII loading animations to download as a GIF, HTML or a terminal script, and one-line text spinners to copy
+- Terminal art: %SITE%/terminal-ascii-art has eight animated pieces to download as a shell script, a colored still or a Node module, with how to show one when a terminal opens, as a fastfetch logo or as a server's login message
 - Price: free, with no account
 - Runs in: any current browser with WebGL 2. Video export also needs WebCodecs.
 - Privacy: there is no backend. Files are opened in the browser and never uploaded.

@@ -1,5 +1,5 @@
-/* The pages of pieces, ascii-animation.html and ascii-loading-animation.html. They have no scripts, and share nothing
-   with the app's own styles. */
+/* The pages of pieces: ascii-animation.html, ascii-loading-animation.html and terminal-ascii-art.html. They have no
+   scripts, and share nothing with the app's own styles. */
 @import '@fontsource-variable/familjen-grotesk/index.css';
 @import '@fontsource/bagel-fat-one/latin-400.css';
 
@@ -52,7 +52,7 @@ header p { max-width: 52ch; margin-top: 20px; font-size: clamp(17px, 1.6vw, 20px
 .pieces a:focus-visible { outline: none; }
 .pieces a:focus-visible::after { outline: 3px solid var(--ink); outline-offset: -6px; }
 
-/* Loaders have their name and link above the picture and their downloads below, each on one line. */
+/* Loaders and terminal art have their name and link above the picture and their downloads below, each on one line. */
 .loaders li { padding-top: 16px; font-size: clamp(14px, 1.4vw, 17px); }
 .loaders .files { grid-column: 1 / -1; display: flex; gap: 10px; padding-inline: 20px; }
 .loaders .files span:first-child { margin-right: auto; }
@@ -74,6 +74,7 @@ section div > :first-child { margin-top: 0; }
 footer { padding-block: 0 32px; }
 
 code { font: 500 0.88em/1.5 ui-monospace, Menlo, Consolas, monospace; }
+p code { overflow-wrap: anywhere; }
 pre { margin: 14px 0 0; padding: 14px 16px; overflow-x: auto; border: 1.5px solid; border-radius: 10px; }
 
 /* One-line spinners. Every frame is a line, and the column of them moves up a line at a time. */

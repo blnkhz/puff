@@ -94,7 +94,7 @@ export default defineConfig({
   define: { __MODEL_FILES__: 'true' },
   build: {
     rolldownOptions: {
-      input: ['index.html', 'ascii-animation.html', 'ascii-loading-animation.html', 'embed.html'].map(path),
+      input: ['index.html', 'ascii-animation.html', 'ascii-loading-animation.html', 'terminal-ascii-art.html', 'embed.html'].map(path),
     },
   },
 })
