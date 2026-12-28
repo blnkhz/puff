@@ -1,8 +1,10 @@
 # Search engines and AI assistants are welcome to read and cite this site.
 # A plain-text summary for language models is at %SITE%/llms.txt
 
+# The HTML files in /loaders are downloads, not pages.
 User-agent: *
 Allow: /
+Disallow: /loaders/*.html
 
 # Named so the intent is explicit.
 User-agent: GPTBot
@@ -17,5 +19,6 @@ User-agent: Google-Extended
 User-agent: Applebot-Extended
 User-agent: CCBot
 Allow: /
+Disallow: /loaders/*.html
 
 Sitemap: %SITE%/sitemap.xml

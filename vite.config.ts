@@ -92,5 +92,9 @@ function siteFiles(): Plugin {
 export default defineConfig({
   plugins: [react(), embedPlayer(), siteFiles()],
   define: { __MODEL_FILES__: 'true' },
-  build: { rolldownOptions: { input: [path('index.html'), path('ascii-animation.html'), path('embed.html')] } },
+  build: {
+    rolldownOptions: {
+      input: ['index.html', 'ascii-animation.html', 'ascii-loading-animation.html', 'embed.html'].map(path),
+    },
+  },
 })

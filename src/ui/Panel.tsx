@@ -108,6 +108,7 @@ function Looks() {
           </button>
         )
       })}
+      <p className="note">Just presets. There&rsquo;s a lot more to configure below.</p>
     </div>
   )
 }

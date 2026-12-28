@@ -117,12 +117,17 @@ they're rounded from published guides, which don't fully agree, so check a test 
 
 **Video length** repeats the loop, up to a minute.
 
-## Examples page
+## Pages of examples
 
 `ascii-animation.html` is served at `/ascii-animation`: pieces made in puff, each with a GIF and a link that opens it in
 puff. It's plain HTML, styled by `src/gallery.css`. To add or replace a piece, make it in puff, pick 1:1 and *Crisp*
 in the Export menu, save the GIF to `public/gallery` and paste what **Copy link** gives into the page, without the
 address. The PNG next to each GIF is its first frame, for visitors who ask for less motion.
+
+`ascii-loading-animation.html` is the same kind of page for loaders, at `/ascii-loading-animation`. Each one in
+`public/loaders` is also there as **Animated HTML** and as a **Terminal** shell script. Keep the script to 20 lines or
+so by lowering its **Width**, so it fits a window of 80 × 24. Where a loop starts with nothing there, the PNG is a later
+frame. `seo/robots.txt` keeps the HTML files out of search, as they're downloads.
 
 ## Embedding
 

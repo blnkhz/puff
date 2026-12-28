@@ -92,6 +92,10 @@ export async function makeHtml(
   // Keep "</script>" and friends from ending the script early.
   const json = (v: unknown) => JSON.stringify(v).replace(/</g, '\\u003c')
   const cols = x1 - x0 + 1
+  const rows = y1 - y0 + 1
+  const lineHeight = 1.2 * s.lineHeight
+  // Fits small windows and frames both ways. Without the font, others are a little wider than 0.6.
+  const fit = `${(100 / (cols * 0.62 * s.letterSpacing)).toFixed(4)}vw, ${(100 / (rows * lineHeight)).toFixed(4)}vh`
   const still = Math.floor(order.length * stillPhase(s))
 
   return `<!doctype html>
@@ -107,8 +111,8 @@ export async function makeHtml(
     color: ${s.ink};
     font-family: ${fontStack(s.font)};
     font-weight: ${s.fontWeight};
-    font-size: min(${s.fontSize}px, ${(100 / (cols * 0.6 * s.letterSpacing)).toFixed(4)}vw);
-    line-height: ${(1.2 * s.lineHeight).toFixed(3)};
+    font-size: min(${s.fontSize}px, ${fit});
+    line-height: ${lineHeight.toFixed(3)};
     letter-spacing: ${((s.letterSpacing - 1) * 0.6).toFixed(3)}em;
     font-variant-ligatures: none;
     width: max-content;
