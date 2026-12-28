@@ -1,5 +1,9 @@
 # puff
 
+![Two mirrored flames made of pink ASCII characters, slowly turning from side to side](docs/flames.gif)
+
+![A doodle of two mirrored flames is drawn in puff, fills in, and becomes 3D ASCII art. Then its colors and characters are changed and it's turned around.](docs/puff.gif)
+
 `puff` turns a doodle, some text, an SVG or a 3D model into animated ASCII in the browser: https://puff.blnkhz.me
 
 I made it to replace a workflow. I used to smooth and inflate a doodle in Illustrator, move it to Blender for an ASCII
